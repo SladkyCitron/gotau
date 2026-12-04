@@ -74,9 +74,11 @@ func (f *File) Sequence() (sequence.Sequence, error) {
 			Envelope:             envelopeToCurve(note.Envelope),
 			PitchBend:            pitchBendToCurve(note.PitchBend, f.Settings.Mode2, noteDurMs, timeutil.TicksToSeconds(5, seq.Metadata.Resolution, seq.Metadata.Tempo)*1000),
 			Flags:                flags,
+			FlagsText:            note.Flags,
 		})
 		position += note.Length
 	}
+	seq.EndPosition = position
 	return seq, nil
 }
 
@@ -90,9 +92,10 @@ func envelopeToCurve(env *Envelope) umath.Envelope {
 	points = append(points, umath.XY[float64]{X: env.P1, Y: env.V1 / 100})
 	points = append(points, umath.XY[float64]{X: env.P2, Y: env.V2 / 100})
 	points = append(points, umath.XY[float64]{X: env.P3, Y: env.V3 / 100})
-	points = append(points, umath.XY[float64]{X: env.P4, Y: env.V3 / 100})
+	points = append(points, umath.XY[float64]{X: env.P4, Y: env.V4 / 100})
+	// OpenUtau parses the legacy UST decay but does not apply it when importing.
+	points[2].Y = 1
 	if env.HasRelease {
-		points[3].Y = env.V4 / 100
 		points = append(points, umath.XY[float64]{X: env.P5, Y: env.V5 / 100})
 	}
 
@@ -103,11 +106,15 @@ func pitchBendToCurve(pb *PitchBend, mode2 bool, noteDurMs, mode1StepMs float64)
 	if pb == nil {
 		return umath.Curve{}
 	}
+	// UST pitch-bend positions and widths are measured in ticks. The sequence
+	// curve uses milliseconds, so derive the per-tick duration from the Mode 1
+	// five-tick sample interval.
+	tickMs := mode1StepMs / 5
 	if !mode2 && len(pb.Pitches) > 0 {
 		points := make(umath.Curve, 0, len(pb.Pitches))
 		for i, pitch := range pb.Pitches {
 			points = append(points, umath.CurvePoint{
-				X:      pb.Start.X + float64(i)*mode1StepMs,
+				X:      (pb.Start.X + float64(i)*5) * tickMs,
 				Y:      pitch,
 				Interp: umath.CurveInterpolationLinear,
 			})
@@ -152,7 +159,7 @@ func pitchBendToCurve(pb *PitchBend, mode2 bool, noteDurMs, mode1StepMs float64)
 	}
 
 	// Mode2
-	x := pb.Start.X
+	x := pb.Start.X * tickMs
 	y := pb.Start.Y
 	var firstMode PitchBendMode
 	if len(pb.Modes) > 0 {
@@ -164,7 +171,7 @@ func pitchBendToCurve(pb *PitchBend, mode2 bool, noteDurMs, mode1StepMs float64)
 		Interp: convertPBM(firstMode),
 	})
 	for i := range pb.Widths {
-		x += pb.Widths[i]
+		x += pb.Widths[i] * tickMs
 		if i < len(pb.Ys) {
 			y = pb.Ys[i]
 		}
@@ -179,11 +186,12 @@ func pitchBendToCurve(pb *PitchBend, mode2 bool, noteDurMs, mode1StepMs float64)
 		})
 	}
 
-	// final point
-	points = append(points, umath.CurvePoint{
-		X: pb.Start.X + noteDurMs,
-		Y: y * 10, // convert deci-semitones to cents
-	})
+	if x < noteDurMs {
+		points = append(points, umath.CurvePoint{
+			X: noteDurMs,
+			Y: y * 10, // convert deci-semitones to cents
+		})
+	}
 
 	slices.SortFunc(points, func(a, b umath.CurvePoint) int {
 		return cmp.Compare(a.X, b.X)

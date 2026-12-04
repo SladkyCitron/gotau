@@ -33,9 +33,9 @@ func TestFile_SequenceMode1PitchBend(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Len(t, seq.Notes, 1)
 	assert.Len(t, seq.Notes[0].PitchBend, 3)
-	assert.InDelta(t, -10, seq.Notes[0].PitchBend[0].X, 1e-12)
-	assert.InDelta(t, -10+500.0/96, seq.Notes[0].PitchBend[1].X, 1e-12)
-	assert.InDelta(t, -10+2*500.0/96, seq.Notes[0].PitchBend[2].X, 1e-12)
+	assert.InDelta(t, -10*500.0/480, seq.Notes[0].PitchBend[0].X, 1e-12)
+	assert.InDelta(t, -5*500.0/480, seq.Notes[0].PitchBend[1].X, 1e-12)
+	assert.InDelta(t, 0, seq.Notes[0].PitchBend[2].X, 1e-12)
 	assert.Equal(t, []float64{0, 100, -50}, []float64{
 		seq.Notes[0].PitchBend[0].Y,
 		seq.Notes[0].PitchBend[1].Y,
@@ -82,7 +82,7 @@ func TestFile_Sequence(t *testing.T) {
 				StartPointOverride:   &startPointOverride,
 				Envelope: &ust.Envelope{
 					P1: 1, P2: 2, P3: 3,
-					V1: 0, V2: 80, V3: 100, V4: 50,
+					V1: 0, V2: 80, V3: 86, V4: 50,
 				},
 				Flags: "g-5B50",
 			},
@@ -104,6 +104,7 @@ func TestFile_Sequence(t *testing.T) {
 		Resolution:    480,
 		Tempo:         120,
 	}, got.Metadata)
+	assert.Equal(t, 960, got.EndPosition)
 	assert.Len(t, got.Notes, 2)
 
 	assert.Equal(t, 240, got.Notes[0].Position)
@@ -120,11 +121,12 @@ func TestFile_Sequence(t *testing.T) {
 	assert.Equal(t, &voiceOverlapOverride, got.Notes[0].VoiceOverlapOverride)
 	assert.Equal(t, &startPointOverride, got.Notes[0].StartPointOverride)
 	assert.Equal(t, sequence.Flags{"g": -5, "B": 50}, got.Notes[0].Flags)
+	assert.Equal(t, "g-5B50", got.Notes[0].FlagsText)
 	assert.Equal(t, umath.Envelope{
 		{X: 1, Y: 0},
 		{X: 2, Y: 0.8},
 		{X: 3, Y: 1},
-		{X: 0, Y: 1},
+		{X: 0, Y: 0.5},
 	}, got.Notes[0].Envelope)
 
 	assert.Equal(t, 720, got.Notes[1].Position)
@@ -137,6 +139,26 @@ func TestFile_Sequence(t *testing.T) {
 		{X: 0, Y: 0},
 		{X: 10, Y: 1},
 	}, got.Notes[1].Envelope)
+}
+
+func TestFile_SequenceKeepsDashSlurNotes(t *testing.T) {
+	file := &ust.File{
+		Settings: ust.Settings{Tempo: 120},
+		Notes: []ust.Note{
+			{Length: 120, Lyric: "a", NoteNum: midi.Note(60)},
+			{Length: 120, Lyric: "-", NoteNum: midi.Note(60)},
+			{Length: 120, Lyric: "i", NoteNum: midi.Note(60)},
+		},
+	}
+
+	got, err := file.Sequence()
+	assert.NoError(t, err)
+	assert.Len(t, got.Notes, 3)
+	assert.Equal(t, "a", got.Notes[0].Lyric)
+	assert.Equal(t, 120, got.Notes[1].Position)
+	assert.Equal(t, 120, got.Notes[1].Duration)
+	assert.Equal(t, "-", got.Notes[1].Lyric)
+	assert.Equal(t, 240, got.Notes[2].Position)
 }
 
 func TestFile_SequenceInvalidFlags(t *testing.T) {
@@ -176,10 +198,25 @@ func TestFile_SequenceMode2PitchBend(t *testing.T) {
 
 	got, err := file.Sequence()
 	assert.NoError(t, err)
-	assert.Equal(t, umath.Curve{
-		{X: -40, Y: -20, Interp: umath.CurveInterpolationSineInOut},
-		{X: 25, Y: 0, Interp: umath.CurveInterpolationLinear},
-		{X: 94, Y: 420, Interp: umath.CurveInterpolationSineInOut},
-		{X: 460, Y: 420},
-	}, got.Notes[0].PitchBend)
+	assert.Equal(t, []umath.CurveInterpolation{
+		umath.CurveInterpolationSineInOut,
+		umath.CurveInterpolationLinear,
+		umath.CurveInterpolationSineInOut,
+		umath.CurveInterpolationLinear,
+	}, []umath.CurveInterpolation{
+		got.Notes[0].PitchBend[0].Interp,
+		got.Notes[0].PitchBend[1].Interp,
+		got.Notes[0].PitchBend[2].Interp,
+		got.Notes[0].PitchBend[3].Interp,
+	})
+	assert.InDelta(t, -40*500.0/480, got.Notes[0].PitchBend[0].X, 1e-12)
+	assert.InDelta(t, 25*500.0/480, got.Notes[0].PitchBend[1].X, 1e-12)
+	assert.InDelta(t, 94*500.0/480, got.Notes[0].PitchBend[2].X, 1e-12)
+	assert.InDelta(t, 500, got.Notes[0].PitchBend[3].X, 1e-12)
+	assert.Equal(t, []float64{-20, 0, 420, 420}, []float64{
+		got.Notes[0].PitchBend[0].Y,
+		got.Notes[0].PitchBend[1].Y,
+		got.Notes[0].PitchBend[2].Y,
+		got.Notes[0].PitchBend[3].Y,
+	})
 }

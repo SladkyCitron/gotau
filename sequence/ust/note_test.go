@@ -14,7 +14,7 @@ func TestIsLyricRest(t *testing.T) {
 		expectedRest bool
 	}{
 		{name: "R", lyric: "R", expectedRest: true},
-		{name: "Dash", lyric: "-", expectedRest: true},
+		{name: "DashSlur", lyric: "-", expectedRest: false},
 		{name: "RDash", lyric: "R-", expectedRest: false},
 		{name: "A", lyric: "a", expectedRest: false},
 		{name: "ADash", lyric: "a-", expectedRest: false},

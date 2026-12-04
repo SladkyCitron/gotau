@@ -58,6 +58,9 @@ type ResampleConfig struct {
 	// Flags is a string of flags to pass to the resampler. These can be resampler-specific.
 	Flags sequence.Flags
 
+	// FlagsString preserves the original flag order for command-line resamplers.
+	FlagsString string
+
 	// Offset is the offset time in milliseconds (from oto).
 	Offset float64
 

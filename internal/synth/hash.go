@@ -1,4 +1,4 @@
-package gotau
+package synth
 
 import (
 	"encoding/binary"
@@ -32,6 +32,8 @@ func (s *Synth) getKeyFunc(cfg resampler.ResampleConfig, path string, fileinfo f
 		_, _ = w.Write([]byte{byte(cfg.Pitch)})
 		_ = binary.Write(w, binary.LittleEndian, cfg.Velocity)
 		_, _ = w.Write(flags)
+		_ = binary.Write(w, binary.LittleEndian, uint64(len(cfg.FlagsString)))
+		_, _ = w.Write([]byte(cfg.FlagsString))
 		_ = binary.Write(w, binary.LittleEndian, cfg.Offset)
 		_ = binary.Write(w, binary.LittleEndian, cfg.Length)
 		_ = binary.Write(w, binary.LittleEndian, cfg.Consonant)

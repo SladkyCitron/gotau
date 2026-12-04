@@ -89,6 +89,9 @@ func main() {
 	}
 	synth := gotau.New(44100, vb, res, cat)
 	synth.SetPhonemizer(&phonemizer.Default{})
+	if err := synth.SetDefaultResamplerFlags("g0B0H0P86"); err != nil {
+		panic(err)
+	}
 	cacheDir, _ := diskcache.Dir(gotau.ResamplerDiskCacheDir)
 	synth.SetResamplerCache(diskcache.New(cacheDir, gotau.ResamplerDiskCacheExt))
 	synth.EnqueueSequence(seq)

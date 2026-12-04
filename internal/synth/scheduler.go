@@ -1,4 +1,4 @@
-package gotau
+package synth
 
 import (
 	"cmp"
@@ -45,9 +45,11 @@ func (s *scheduler) peek() (sequence.Note, bool) {
 	return s.queue[0], true
 }
 
+/*
 func (s *scheduler) secondsToTicks(seconds float64) int {
 	return timeutil.SecondsToTicks(seconds, s.tpqn, s.bpm)
 }
+*/
 
 func (s *scheduler) ticksToSeconds(ticks int) float64 {
 	return timeutil.TicksToSeconds(ticks, s.tpqn, s.bpm)
