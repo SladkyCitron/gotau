@@ -409,7 +409,7 @@ func (s *Synth) renderSingleNote(note sequence.Note, otoEntry otoini.Entry, preu
 	}
 
 	concatCfg := concat.ConcatenateConfig{
-		Offset:      timing.SkipOver,
+		Offset:      timing.SkipOver + effectiveStartPoint(note),
 		Duration:    note.Duration,
 		Tempo:       s.sched.bpm,
 		Resolution:  s.sched.tpqn,
@@ -671,7 +671,8 @@ func CalculateResamplerTiming(
 		durCorrection = preutterMs - tailIntrude + tailOverlap
 	}
 
-	length := durationMs + durCorrection + skipOver
+	startPoint := effectiveStartPoint(note)
+	length := durationMs + durCorrection + skipOver + startPoint
 	length = math.Max(length, consonant)
 	length = math.Ceil(length/50+0.5) * 50
 	length = math.Max(0, length)
@@ -685,6 +686,13 @@ func CalculateResamplerTiming(
 		SkipOver:         skipOver,
 		LengthCorrection: durCorrection,
 	}
+}
+
+func effectiveStartPoint(note sequence.Note) float64 {
+	if note.StartPointOverride != nil {
+		return *note.StartPointOverride
+	}
+	return note.StartPoint
 }
 
 // ResamplerVelocity converts UTAU velocity to the integer resampler value.

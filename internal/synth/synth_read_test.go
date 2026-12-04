@@ -99,6 +99,38 @@ func TestReadSamplesAlignsNotesToAbsoluteTimelineAfterShortWavtoolOutput(t *test
 	assert.Equal(t, int(0.5*44100), len(out))
 }
 
+func TestReadSamplesPassesEffectiveStartPointToConcatenator(t *testing.T) {
+	vb := readTestVoicebank(t, "sample.wav=a,0,100,0,0,0\n")
+	cat := &readTestRecordingConcatenator{}
+	startPointOverride := 13.0
+	s := synth.New(44100, vb, &readTestResampler{}, cat)
+	s.SetResolution(480)
+	s.SetTempo(120)
+	s.Enqueue(
+		sequence.Note{
+			Position:   0,
+			Duration:   240,
+			Lyric:      "a",
+			Note:       midi.Note(60),
+			Velocity:   100,
+			StartPoint: 20,
+		},
+		sequence.Note{
+			Position:           240,
+			Duration:           240,
+			Lyric:              "a",
+			Note:               midi.Note(60),
+			Velocity:           100,
+			StartPoint:         20,
+			StartPointOverride: &startPointOverride,
+		},
+	)
+
+	readAllSamples(t, s)
+
+	assert.Equal(t, []float64{20, 13}, cat.offsets)
+}
+
 func TestReadSamplesDoesNotAppendTrailingSequenceRest(t *testing.T) {
 	s := synth.New(44100, readTestVoicebank(t, ""), &readTestResampler{}, &concat.Append{})
 	s.EnqueueSequence(sequence.Sequence{
@@ -206,9 +238,11 @@ func (c *readTestConcatenator) Concatenate(tail, note []float32, _ concat.Concat
 
 type readTestRecordingConcatenator struct {
 	tailLengths []int
+	offsets     []float64
 }
 
-func (c *readTestRecordingConcatenator) Concatenate(tail, note []float32, _ concat.ConcatenateConfig) ([]float32, error) {
+func (c *readTestRecordingConcatenator) Concatenate(tail, note []float32, cfg concat.ConcatenateConfig) ([]float32, error) {
 	c.tailLengths = append(c.tailLengths, len(tail))
+	c.offsets = append(c.offsets, cfg.Offset)
 	return append(tail, note...), nil
 }

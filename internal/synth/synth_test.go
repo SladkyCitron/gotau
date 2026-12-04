@@ -34,7 +34,17 @@ func TestCalculateResamplerTiming(t *testing.T) {
 	assert.Equal(t, 45.0, moTiming.LengthCorrection)
 
 	moWithStartPoint := synth.CalculateResamplerTiming(mo, sequence.Note{Position: 0, Duration: 240, Velocity: 100, StartPoint: 20}, 170.45454545454547, 30, &nextA, 5, 20)
-	assert.Equal(t, moTiming.Length, moWithStartPoint.Length)
+	assert.Equal(t, 300.0, moWithStartPoint.Length)
+
+	startPointOverride := 0.0
+	moWithStartPointOverride := synth.CalculateResamplerTiming(mo, sequence.Note{
+		Position:           0,
+		Duration:           240,
+		Velocity:           100,
+		StartPoint:         20,
+		StartPointOverride: &startPointOverride,
+	}, 170.45454545454547, 30, &nextA, 5, 20)
+	assert.Equal(t, moTiming.Length, moWithStartPointOverride.Length)
 
 	nextMo := sequence.Note{Position: 480, Duration: 240, Velocity: 100}
 	aTiming := synth.CalculateResamplerTiming(a, sequence.Note{Position: 240, Duration: 240, Velocity: 100}, 170.45454545454547, 5, &nextMo, 30, 14)
