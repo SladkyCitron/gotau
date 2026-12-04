@@ -63,6 +63,34 @@ func TestReadSamplesIncludesTailChangesFromLaterConcatenations(t *testing.T) {
 	}
 }
 
+func TestReadSamplesRendersQueueIncrementally(t *testing.T) {
+	vb := readTestVoicebank(t, "sample.wav=a,0,100,0,0,50\n")
+	res := &readTestResampler{}
+	cat := &readTestRecordingConcatenator{}
+	s := synth.New(44100, vb, res, cat)
+	s.SetResolution(480)
+	s.SetTempo(120)
+
+	notes := make([]sequence.Note, 100)
+	for i := range notes {
+		notes[i] = sequence.Note{
+			Position: i * 240,
+			Duration: 240,
+			Lyric:    "a",
+			Note:     midi.Note(60),
+			Velocity: 100,
+		}
+	}
+	s.Enqueue(notes...)
+
+	n, err := s.ReadSamples(make([]float32, 1))
+
+	assert.NoError(t, err)
+	assert.Equal(t, 1, n)
+	assert.Equal(t, 2, res.calls)
+	assert.Len(t, cat.tailLengths, 2)
+}
+
 func TestMissingPhonemePreservesScheduledGapBeforeNextNote(t *testing.T) {
 	vb := readTestVoicebank(t, "sample.wav=present,0,100,0,100,0\n")
 	cat := &readTestRecordingConcatenator{}
@@ -203,11 +231,14 @@ func readTestVoicebank(t *testing.T, oto string) *voicebank.Voicebank {
 	return vb
 }
 
-type readTestResampler struct{}
+type readTestResampler struct {
+	calls int
+}
 
-func (*readTestResampler) ID() string { return "read-test" }
+func (r *readTestResampler) ID() string { return "read-test" }
 
-func (*readTestResampler) Resample(_ aio.SampleReader, _ resampler.ResampleConfig) (aio.SampleReader, error) {
+func (r *readTestResampler) Resample(_ aio.SampleReader, _ resampler.ResampleConfig) (aio.SampleReader, error) {
+	r.calls++
 	return &readTestSampleReader{samples: []float32{1, 2, 3}}, nil
 }
 

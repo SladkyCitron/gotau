@@ -44,6 +44,7 @@ type Synth struct {
 	sr               int
 	renderBuf        []float32
 	readPos          int
+	safeReadEnd      int
 	prevNote         *sequence.Note
 	renderedNotes    []sequence.Note
 	prevPreutterMs   float64
@@ -128,10 +129,9 @@ func (s *Synth) ReadSamples(p []float32) (int, error) {
 		return 0, nil
 	}
 
-	// A later wavtool call can modify the already-rendered tail to apply the
-	// overlap with the next note. Render the queued sequence before exposing
-	// any samples so those changes are included in the output.
-	for len(s.sched.queue) > 0 {
+	// Keep one note of lookahead so the next concatenation can apply overlap
+	// before samples from the previous note are exposed.
+	for s.readPos+len(p) > s.safeReadEnd && len(s.sched.queue) > 0 {
 		note, _ := s.sched.pop()
 		var prev *sequence.Note
 		if s.prevNote != nil {
@@ -145,21 +145,31 @@ func (s *Synth) ReadSamples(p []float32) (int, error) {
 		if err := s.renderNotes(note, prev, next); err != nil {
 			return 0, fmt.Errorf("gotau Synth: failed to render note %q: %w", note.Lyric, err)
 		}
+		if prev != nil {
+			frame := int(math.Round(s.sched.ticksToSeconds(prev.Position+prev.Duration) * float64(s.sr)))
+			s.padRenderBufToFrame(frame)
+			if frame > s.safeReadEnd {
+				s.safeReadEnd = frame
+			}
+		}
 		s.renderedNotes = append(s.renderedNotes, note)
 		s.prevNote = &note
 	}
-	s.padRenderBufToTick(s.sched.tickPos)
+	if len(s.sched.queue) == 0 {
+		s.padRenderBufToTick(s.sched.tickPos)
+		s.safeReadEnd = len(s.renderBuf)
+	}
 
 	n := 0
 	for n < len(p) {
-		if s.readPos >= len(s.renderBuf) {
+		if s.readPos >= s.safeReadEnd {
 			if n == 0 {
 				return 0, io.EOF
 			}
 			return n, nil
 		}
 
-		copied := copy(p[n:], s.renderBuf[s.readPos:])
+		copied := copy(p[n:], s.renderBuf[s.readPos:s.safeReadEnd])
 		s.readPos += copied
 		n += copied
 	}
