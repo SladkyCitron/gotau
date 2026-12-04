@@ -1,4 +1,4 @@
-package gotau
+package synth
 
 import (
 	"encoding/binary"

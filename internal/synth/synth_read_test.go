@@ -1,12 +1,14 @@
-package gotau
+package synth_test
 
 import (
 	"encoding/binary"
+	"errors"
 	"io"
 	"testing"
 	"testing/fstest"
 
 	"github.com/SladkyCitron/gotau/concat"
+	"github.com/SladkyCitron/gotau/internal/synth"
 	"github.com/SladkyCitron/gotau/resampler"
 	"github.com/SladkyCitron/gotau/sequence"
 	"github.com/SladkyCitron/gotau/umath"
@@ -21,7 +23,7 @@ func TestWavtoolEnvelopeMatchesClassicArgumentLayout(t *testing.T) {
 	next := sequence.Note{Position: 240, Duration: 240}
 	envelope := umath.Envelope{{X: 0, Y: 0}, {X: 5, Y: 1}, {X: 35, Y: 1}, {X: 0, Y: 0}}
 
-	got := wavtoolEnvelope(envelope, note, 136.363636, 30, 14, nil, &next, 5, 20)
+	got := synth.WavtoolEnvelope(envelope, note, 136.363636, 30, 14, nil, &next, 5, 20)
 	require.Equal(t, umath.Envelope{
 		{X: 0, Y: 0},
 		{X: 5, Y: 1},
@@ -34,7 +36,7 @@ func TestWavtoolEnvelopeMatchesClassicArgumentLayout(t *testing.T) {
 	previous := note
 	note = sequence.Note{Position: 240, Duration: 240, Intensity: 0.95}
 	next.Position = 480
-	got = wavtoolEnvelope(envelope, note, 136.363636, 5, 20, &previous, &next, 30, 14)
+	got = synth.WavtoolEnvelope(envelope, note, 136.363636, 5, 20, &previous, &next, 30, 14)
 	require.Equal(t, umath.Envelope{
 		{X: 0, Y: 0},
 		{X: 20, Y: 0.95},
@@ -47,7 +49,7 @@ func TestWavtoolEnvelopeMatchesClassicArgumentLayout(t *testing.T) {
 func TestReadSamplesIncludesTailChangesFromLaterConcatenations(t *testing.T) {
 	vb := readTestVoicebank(t, "sample.wav=a,0,100,0,0,50\n")
 
-	s := New(44100, vb, &readTestResampler{}, &readTestConcatenator{})
+	s := synth.New(44100, vb, &readTestResampler{}, &readTestConcatenator{})
 	s.SetResolution(480)
 	s.SetTempo(120)
 	s.Enqueue(
@@ -55,17 +57,14 @@ func TestReadSamplesIncludesTailChangesFromLaterConcatenations(t *testing.T) {
 		sequence.Note{Position: 240, Duration: 240, Lyric: "a", Note: midi.Note(62), Velocity: 100},
 	)
 
-	out := make([]float32, 1)
-	n, err := s.ReadSamples(out)
-	require.NoError(t, err)
-	require.Equal(t, 1, n)
+	out := readAllSamples(t, s)
 	require.Equal(t, float32(9), out[0])
 }
 
 func TestMissingPhonemePreservesScheduledGapBeforeNextNote(t *testing.T) {
 	vb := readTestVoicebank(t, "sample.wav=present,0,100,0,100,0\n")
 	cat := &readTestRecordingConcatenator{}
-	s := New(44100, vb, &readTestResampler{}, cat)
+	s := synth.New(44100, vb, &readTestResampler{}, cat)
 	s.SetResolution(480)
 	s.SetTempo(120)
 	s.Enqueue(
@@ -73,18 +72,17 @@ func TestMissingPhonemePreservesScheduledGapBeforeNextNote(t *testing.T) {
 		sequence.Note{Position: 960, Duration: 240, Lyric: "present", Note: midi.Note(60), Velocity: 100},
 	)
 
-	_, err := s.ReadSamples(make([]float32, 1))
-	require.NoError(t, err)
+	out := readAllSamples(t, s)
 
 	require.Len(t, cat.tailLengths, 1)
 	require.Equal(t, int(0.9*44100), cat.tailLengths[0])
-	require.Equal(t, int(1.25*44100), len(s.renderBuf))
+	require.Equal(t, int(1.25*44100), len(out))
 }
 
 func TestReadSamplesAlignsNotesToAbsoluteTimelineAfterShortWavtoolOutput(t *testing.T) {
 	vb := readTestVoicebank(t, "sample.wav=a,0,100,0,0,0\n")
 	cat := &readTestRecordingConcatenator{}
-	s := New(44100, vb, &readTestResampler{}, cat)
+	s := synth.New(44100, vb, &readTestResampler{}, cat)
 	s.SetResolution(480)
 	s.SetTempo(120)
 	s.Enqueue(
@@ -92,38 +90,51 @@ func TestReadSamplesAlignsNotesToAbsoluteTimelineAfterShortWavtoolOutput(t *test
 		sequence.Note{Position: 240, Duration: 240, Lyric: "a", Note: midi.Note(62), Velocity: 100},
 	)
 
-	_, err := s.ReadSamples(make([]float32, 1))
-	require.NoError(t, err)
+	out := readAllSamples(t, s)
 
-	require.Equal(t, []int{0, int(0.25*44100)}, cat.tailLengths)
-	require.Equal(t, int(0.5*44100), len(s.renderBuf))
+	require.Equal(t, []int{0, int(0.25 * 44100)}, cat.tailLengths)
+	require.Equal(t, int(0.5*44100), len(out))
 }
 
 func TestReadSamplesDoesNotAppendTrailingSequenceRest(t *testing.T) {
-	s := New(44100, readTestVoicebank(t, ""), &readTestResampler{}, &concat.Append{})
+	s := synth.New(44100, readTestVoicebank(t, ""), &readTestResampler{}, &concat.Append{})
 	s.EnqueueSequence(sequence.Sequence{
 		Metadata:    sequence.Metadata{Resolution: 480, Tempo: 120},
 		Notes:       []sequence.Note{{Position: 0, Duration: 240, Lyric: "missing", Note: midi.Note(60), Velocity: 100}},
 		EndPosition: 480,
 	})
 
-	_, err := s.ReadSamples(make([]float32, 1))
-	require.NoError(t, err)
-	require.Equal(t, int(0.25*44100), len(s.renderBuf))
-	require.Zero(t, s.renderBuf[len(s.renderBuf)-1])
+	out := readAllSamples(t, s)
+	require.Equal(t, int(0.25*44100), len(out))
+	require.Zero(t, out[len(out)-1])
 }
 
 func TestSynthDefaultFlagsAreUsedOnlyWhenNoteFlagsAreAbsent(t *testing.T) {
-	s := New(44100, readTestVoicebank(t, ""), &readTestResampler{}, &concat.Append{})
+	s := synth.New(44100, readTestVoicebank(t, ""), &readTestResampler{}, &concat.Append{})
 	require.NoError(t, s.SetDefaultResamplerFlags("g0B0H0P86"))
 
-	flags, text := s.resamplerFlags(sequence.Note{})
+	flags, text := s.ResamplerFlags(sequence.Note{})
 	require.Equal(t, "g0B0H0P86", text)
 	require.Equal(t, sequence.Flags{"g": 0, "B": 0, "H": 0, "P": 86}, flags)
 
-	flags, text = s.resamplerFlags(sequence.Note{FlagsText: "g10B20", Flags: sequence.Flags{"g": 10, "B": 20}})
+	flags, text = s.ResamplerFlags(sequence.Note{FlagsText: "g10B20", Flags: sequence.Flags{"g": 10, "B": 20}})
 	require.Equal(t, "g10B20", text)
 	require.Equal(t, sequence.Flags{"g": 10, "B": 20}, flags)
+}
+
+func readAllSamples(t *testing.T, s *synth.Synth) []float32 {
+	t.Helper()
+
+	var out []float32
+	buf := make([]float32, 44100)
+	for {
+		n, err := s.ReadSamples(buf)
+		out = append(out, buf[:n]...)
+		if errors.Is(err, io.EOF) {
+			return out
+		}
+		require.NoError(t, err)
+	}
 }
 
 func readTestVoicebank(t *testing.T, oto string) *voicebank.Voicebank {

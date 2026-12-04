@@ -1,9 +1,9 @@
-package gotau_test
+package synth_test
 
 import (
 	"testing"
 
-	"github.com/SladkyCitron/gotau"
+	"github.com/SladkyCitron/gotau/internal/synth"
 	"github.com/SladkyCitron/gotau/sequence"
 	"github.com/SladkyCitron/gotau/voicebank/otoini"
 	"github.com/stretchr/testify/assert"
@@ -26,18 +26,18 @@ func TestCalculateResamplerTiming(t *testing.T) {
 	}
 
 	nextA := sequence.Note{Position: 240, Duration: 240, Velocity: 100}
-	moTiming := gotau.CalculateResamplerTiming(mo, sequence.Note{Position: 0, Duration: 240, Velocity: 100}, 170.45454545454547, 30, &nextA, 5, 20)
+	moTiming := synth.CalculateResamplerTiming(mo, sequence.Note{Position: 0, Duration: 240, Velocity: 100}, 170.45454545454547, 30, &nextA, 5, 20)
 	assert.Equal(t, 18.0, moTiming.Offset)
 	assert.Equal(t, 250.0, moTiming.Length)
 	assert.Equal(t, 80.0, moTiming.Consonant)
 	assert.Equal(t, 49.0, moTiming.Cutoff)
 	assert.Equal(t, 45.0, moTiming.LengthCorrection)
 
-	moWithStartPoint := gotau.CalculateResamplerTiming(mo, sequence.Note{Position: 0, Duration: 240, Velocity: 100, StartPoint: 20}, 170.45454545454547, 30, &nextA, 5, 20)
+	moWithStartPoint := synth.CalculateResamplerTiming(mo, sequence.Note{Position: 0, Duration: 240, Velocity: 100, StartPoint: 20}, 170.45454545454547, 30, &nextA, 5, 20)
 	assert.Equal(t, moTiming.Length, moWithStartPoint.Length)
 
 	nextMo := sequence.Note{Position: 480, Duration: 240, Velocity: 100}
-	aTiming := gotau.CalculateResamplerTiming(a, sequence.Note{Position: 240, Duration: 240, Velocity: 100}, 170.45454545454547, 5, &nextMo, 30, 14)
+	aTiming := synth.CalculateResamplerTiming(a, sequence.Note{Position: 240, Duration: 240, Velocity: 100}, 170.45454545454547, 5, &nextMo, 30, 14)
 	assert.Equal(t, 24.0, aTiming.Offset)
 	assert.Equal(t, 200.0, aTiming.Length)
 	assert.Equal(t, 56.0, aTiming.Consonant)
@@ -51,8 +51,8 @@ func TestCalculateResamplerTimingOnlyCorrectsAdjacentNotes(t *testing.T) {
 	adjacent := sequence.Note{Position: 240, Duration: 240, Velocity: 100}
 	gapped := sequence.Note{Position: 480, Duration: 240, Velocity: 100}
 
-	adjacentTiming := gotau.CalculateResamplerTiming(oto, note, 250, 100, &adjacent, 140, 20)
-	gappedTiming := gotau.CalculateResamplerTiming(oto, note, 250, 100, &gapped, 140, 20)
+	adjacentTiming := synth.CalculateResamplerTiming(oto, note, 250, 100, &adjacent, 140, 20)
+	gappedTiming := synth.CalculateResamplerTiming(oto, note, 250, 100, &gapped, 140, 20)
 
 	assert.Equal(t, -20.0, adjacentTiming.LengthCorrection)
 	assert.Equal(t, 100.0, gappedTiming.LengthCorrection)
