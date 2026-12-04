@@ -25,5 +25,5 @@ type Note struct {
 
 // IsLyricRest checks whether the lyric is the UST rest marker.
 func IsLyricRest(s string) bool {
-	return s == "R" || s == "-"
+	return s == "R"
 }
