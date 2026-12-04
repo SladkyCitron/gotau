@@ -116,7 +116,7 @@ func TestFile_Sequence(t *testing.T) {
 	assert.Equal(t, 25.0, got.Notes[0].Modulation)
 	assert.Equal(t, &preutterance, got.Notes[0].Preutterance)
 	assert.Equal(t, &preutteranceOverride, got.Notes[0].PreutteranceOverride)
-	assert.Nil(t, got.Notes[0].VoiceOverlap)
+	assert.Equal(t, &voiceOverlap, got.Notes[0].VoiceOverlap)
 	assert.Equal(t, 3.0, got.Notes[0].StartPoint)
 	assert.Equal(t, &voiceOverlapOverride, got.Notes[0].VoiceOverlapOverride)
 	assert.Equal(t, &startPointOverride, got.Notes[0].StartPointOverride)
