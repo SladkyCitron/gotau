@@ -65,6 +65,7 @@ func (f *File) Sequence() (sequence.Sequence, error) {
 			Intensity:            note.Intensity / 100,
 			Velocity:             note.Velocity,
 			Modulation:           note.Modulation,
+			Preutterance:         note.Preutterance,
 			PreutteranceOverride: note.PreutteranceOverride,
 			StartPoint:           note.StartPoint,
 			VoiceOverlapOverride: note.VoiceOverlapOverride,
