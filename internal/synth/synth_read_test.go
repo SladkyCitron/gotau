@@ -18,32 +18,30 @@ import (
 	"gitlab.com/gomidi/midi/v2"
 )
 
-func TestWavtoolEnvelopeMatchesClassicArgumentLayout(t *testing.T) {
-	note := sequence.Note{Position: 0, Duration: 240, Intensity: 1}
-	next := sequence.Note{Position: 240, Duration: 240}
-	envelope := umath.Envelope{{X: 0, Y: 0}, {X: 5, Y: 1}, {X: 35, Y: 1}, {X: 0, Y: 0}}
+func TestWavtoolEnvelopePreservesAuthoredCurve(t *testing.T) {
+	envelope := umath.Envelope{
+		{X: 2, Y: 0.1},
+		{X: 9, Y: 0.8},
+		{X: 42, Y: 0.65},
+		{X: 77, Y: 0.4},
+		{X: 98, Y: 0.2},
+	}
 
-	got := synth.WavtoolEnvelope(envelope, note, 136.363636, 30, 14, nil, &next, 5, 20)
+	next := sequence.Note{Position: 240, Duration: 240}
+	got := synth.WavtoolEnvelope(envelope, sequence.Note{Position: 0, Duration: 240, Intensity: 0.5}, 136.363636, 30, 14, nil, &next, 5, 20)
+
+	assert.Equal(t, envelope, got)
+	assert.NotSame(t, &envelope[0], &got[0])
+}
+
+func TestWavtoolEnvelopeUsesDefaultCurveWhenMissing(t *testing.T) {
 	assert.Equal(t, umath.Envelope{
 		{X: 0, Y: 0},
 		{X: 5, Y: 1},
-		{X: 20, Y: 1},
+		{X: 35, Y: 1},
 		{X: 0, Y: 0},
 		{X: 25, Y: 1},
-	}, got)
-	assert.Equal(t, envelope[2], umath.XY[float64]{X: 35, Y: 1})
-
-	previous := note
-	note = sequence.Note{Position: 240, Duration: 240, Intensity: 0.95}
-	next.Position = 480
-	got = synth.WavtoolEnvelope(envelope, note, 136.363636, 5, 20, &previous, &next, 30, 14)
-	assert.Equal(t, umath.Envelope{
-		{X: 0, Y: 0},
-		{X: 20, Y: 0.95},
-		{X: 14, Y: 0.95},
-		{X: 0, Y: 0},
-		{X: 0, Y: 0.95},
-	}, got)
+	}, synth.WavtoolEnvelope(nil, sequence.Note{Position: 0, Duration: 240, Intensity: 1}, 136.363636, 30, 14, nil, nil, 0, 0))
 }
 
 func TestReadSamplesIncludesTailChangesFromLaterConcatenations(t *testing.T) {

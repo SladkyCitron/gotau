@@ -470,12 +470,11 @@ func (s *Synth) ResamplerFlags(note sequence.Note) (sequence.Flags, string) {
 
 // WavtoolEnvelope calculates the envelope passed to a concatenator.
 func WavtoolEnvelope(envelope umath.Envelope, note sequence.Note, durationMs, preutterMs, overlapMs float64, prev, next *sequence.Note, nextPreutterMs, nextOverlapMs float64) umath.Envelope {
-	volume := note.Intensity * 100
-	decayVolume := volume
-	if len(envelope) > 2 {
-		decayVolume *= float64(int(envelope[2].Y*100)) / 100
+	if len(envelope) > 0 {
+		return slices.Clone(envelope)
 	}
 
+	volume := note.Intensity * 100
 	fadeIn := 5.0
 	if prev != nil && prev.Position+prev.Duration == note.Position && overlapMs > 0 {
 		fadeIn = overlapMs
@@ -501,7 +500,7 @@ func WavtoolEnvelope(envelope umath.Envelope, note sequence.Note, durationMs, pr
 	return umath.Envelope{
 		{X: 0, Y: 0},
 		{X: envelopeFadeIn - envelopeStart, Y: volume / 100},
-		{X: envelopeEnd - envelopeRelease, Y: decayVolume / 100},
+		{X: envelopeEnd - envelopeRelease, Y: volume / 100},
 		{X: 0, Y: 0},
 		{X: envelopeSustain - envelopeFadeIn, Y: volume / 100},
 	}
