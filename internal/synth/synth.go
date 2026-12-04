@@ -423,7 +423,7 @@ func (s *Synth) renderSingleNote(note sequence.Note, otoEntry otoini.Entry, preu
 		Resolution:  s.sched.tpqn,
 		LengthDelta: timing.LengthCorrection,
 		Overlap:     overlapMs,
-		Envelope:    WavtoolEnvelope(note.Envelope, note, durationMs, preutterMs, overlapMs, prev, next, nextPreutterMs, nextOverlap),
+		Envelope:    ConcatEnvelope(note.Envelope, note, durationMs, preutterMs, overlapMs, prev, next, nextPreutterMs, nextOverlap),
 		AudioFormat: afmt.Format{SampleRate: freq.Frequency(s.sr) * freq.Hertz, NumChannels: 1},
 	}
 	s.renderBuf, err = s.cat.Concatenate(s.renderBuf, noteBuf, concatCfg)

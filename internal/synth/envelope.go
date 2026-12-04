@@ -8,8 +8,8 @@ import (
 	"github.com/SladkyCitron/gotau/umath"
 )
 
-// WavtoolEnvelope calculates the envelope passed to a concatenator.
-func WavtoolEnvelope(envelope umath.Envelope, note sequence.Note, durationMs, preutterMs, overlapMs float64, prev, next *sequence.Note, nextPreutterMs, nextOverlapMs float64) umath.Envelope {
+// ConcatEnvelope calculates the envelope passed to a concatenator.
+func ConcatEnvelope(envelope umath.Envelope, note sequence.Note, durationMs, preutterMs, overlapMs float64, prev, next *sequence.Note, nextPreutterMs, nextOverlapMs float64) umath.Envelope {
 	if len(envelope) > 0 {
 		return slices.Clone(envelope)
 	}

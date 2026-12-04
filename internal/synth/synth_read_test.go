@@ -18,7 +18,7 @@ import (
 	"gitlab.com/gomidi/midi/v2"
 )
 
-func TestWavtoolEnvelopePreservesAuthoredCurve(t *testing.T) {
+func TestConcatEnvelopePreservesAuthoredCurve(t *testing.T) {
 	envelope := umath.Envelope{
 		{X: 2, Y: 0.1},
 		{X: 9, Y: 0.8},
@@ -28,20 +28,20 @@ func TestWavtoolEnvelopePreservesAuthoredCurve(t *testing.T) {
 	}
 
 	next := sequence.Note{Position: 240, Duration: 240}
-	got := synth.WavtoolEnvelope(envelope, sequence.Note{Position: 0, Duration: 240, Intensity: 0.5}, 136.363636, 30, 14, nil, &next, 5, 20)
+	got := synth.ConcatEnvelope(envelope, sequence.Note{Position: 0, Duration: 240, Intensity: 0.5}, 136.363636, 30, 14, nil, &next, 5, 20)
 
 	assert.Equal(t, envelope, got)
 	assert.NotSame(t, &envelope[0], &got[0])
 }
 
-func TestWavtoolEnvelopeUsesDefaultCurveWhenMissing(t *testing.T) {
+func TestConcatEnvelopeUsesDefaultCurveWhenMissing(t *testing.T) {
 	assert.Equal(t, umath.Envelope{
 		{X: 0, Y: 0},
 		{X: 5, Y: 1},
 		{X: 35, Y: 1},
 		{X: 0, Y: 0},
 		{X: 25, Y: 1},
-	}, synth.WavtoolEnvelope(nil, sequence.Note{Position: 0, Duration: 240, Intensity: 1}, 136.363636, 30, 14, nil, nil, 0, 0))
+	}, synth.ConcatEnvelope(nil, sequence.Note{Position: 0, Duration: 240, Intensity: 1}, 136.363636, 30, 14, nil, nil, 0, 0))
 }
 
 func TestReadSamplesIncludesTailChangesFromLaterConcatenations(t *testing.T) {
@@ -108,7 +108,7 @@ func TestMissingPhonemePreservesScheduledGapBeforeNextNote(t *testing.T) {
 	assert.Equal(t, int(1.25*44100), len(out))
 }
 
-func TestReadSamplesAlignsNotesToAbsoluteTimelineAfterShortWavtoolOutput(t *testing.T) {
+func TestReadSamplesAlignsNotesToAbsoluteTimelineAfterShortConcatOutput(t *testing.T) {
 	vb := readTestVoicebank(t, "sample.wav=a,0,100,0,0,0\n")
 	cat := &readTestRecordingConcatenator{}
 	s := synth.New(44100, vb, &readTestResampler{}, cat)
