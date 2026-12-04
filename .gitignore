@@ -34,3 +34,6 @@ output.wav
 
 # UtauTTS local copy
 .agents/skills/utau-engineering/references/UtauTTS
+
+# Test UST files
+greeting_test.ust
