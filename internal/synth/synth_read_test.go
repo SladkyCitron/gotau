@@ -14,7 +14,7 @@ import (
 	"github.com/SladkyCitron/gotau/umath"
 	"github.com/SladkyCitron/gotau/voicebank"
 	"github.com/SladkyCitron/resona/aio"
-	"github.com/stretchr/testify/require"
+	"github.com/stretchr/testify/assert"
 	"gitlab.com/gomidi/midi/v2"
 )
 
@@ -24,20 +24,20 @@ func TestWavtoolEnvelopeMatchesClassicArgumentLayout(t *testing.T) {
 	envelope := umath.Envelope{{X: 0, Y: 0}, {X: 5, Y: 1}, {X: 35, Y: 1}, {X: 0, Y: 0}}
 
 	got := synth.WavtoolEnvelope(envelope, note, 136.363636, 30, 14, nil, &next, 5, 20)
-	require.Equal(t, umath.Envelope{
+	assert.Equal(t, umath.Envelope{
 		{X: 0, Y: 0},
 		{X: 5, Y: 1},
 		{X: 20, Y: 1},
 		{X: 0, Y: 0},
 		{X: 25, Y: 1},
 	}, got)
-	require.Equal(t, envelope[2], umath.XY[float64]{X: 35, Y: 1})
+	assert.Equal(t, envelope[2], umath.XY[float64]{X: 35, Y: 1})
 
 	previous := note
 	note = sequence.Note{Position: 240, Duration: 240, Intensity: 0.95}
 	next.Position = 480
 	got = synth.WavtoolEnvelope(envelope, note, 136.363636, 5, 20, &previous, &next, 30, 14)
-	require.Equal(t, umath.Envelope{
+	assert.Equal(t, umath.Envelope{
 		{X: 0, Y: 0},
 		{X: 20, Y: 0.95},
 		{X: 14, Y: 0.95},
@@ -58,7 +58,9 @@ func TestReadSamplesIncludesTailChangesFromLaterConcatenations(t *testing.T) {
 	)
 
 	out := readAllSamples(t, s)
-	require.Equal(t, float32(9), out[0])
+	if assert.NotEmpty(t, out) {
+		assert.Equal(t, float32(9), out[0])
+	}
 }
 
 func TestMissingPhonemePreservesScheduledGapBeforeNextNote(t *testing.T) {
@@ -74,9 +76,10 @@ func TestMissingPhonemePreservesScheduledGapBeforeNextNote(t *testing.T) {
 
 	out := readAllSamples(t, s)
 
-	require.Len(t, cat.tailLengths, 1)
-	require.Equal(t, int(0.9*44100), cat.tailLengths[0])
-	require.Equal(t, int(1.25*44100), len(out))
+	if assert.Len(t, cat.tailLengths, 1) {
+		assert.Equal(t, int(0.9*44100), cat.tailLengths[0])
+	}
+	assert.Equal(t, int(1.25*44100), len(out))
 }
 
 func TestReadSamplesAlignsNotesToAbsoluteTimelineAfterShortWavtoolOutput(t *testing.T) {
@@ -92,8 +95,8 @@ func TestReadSamplesAlignsNotesToAbsoluteTimelineAfterShortWavtoolOutput(t *test
 
 	out := readAllSamples(t, s)
 
-	require.Equal(t, []int{0, int(0.25 * 44100)}, cat.tailLengths)
-	require.Equal(t, int(0.5*44100), len(out))
+	assert.Equal(t, []int{0, int(0.25 * 44100)}, cat.tailLengths)
+	assert.Equal(t, int(0.5*44100), len(out))
 }
 
 func TestReadSamplesDoesNotAppendTrailingSequenceRest(t *testing.T) {
@@ -105,21 +108,23 @@ func TestReadSamplesDoesNotAppendTrailingSequenceRest(t *testing.T) {
 	})
 
 	out := readAllSamples(t, s)
-	require.Equal(t, int(0.25*44100), len(out))
-	require.Zero(t, out[len(out)-1])
+	assert.Equal(t, int(0.25*44100), len(out))
+	if assert.NotEmpty(t, out) {
+		assert.Zero(t, out[len(out)-1])
+	}
 }
 
 func TestSynthDefaultFlagsAreUsedOnlyWhenNoteFlagsAreAbsent(t *testing.T) {
 	s := synth.New(44100, readTestVoicebank(t, ""), &readTestResampler{}, &concat.Append{})
-	require.NoError(t, s.SetDefaultResamplerFlags("g0B0H0P86"))
+	assert.NoError(t, s.SetDefaultResamplerFlags("g0B0H0P86"))
 
 	flags, text := s.ResamplerFlags(sequence.Note{})
-	require.Equal(t, "g0B0H0P86", text)
-	require.Equal(t, sequence.Flags{"g": 0, "B": 0, "H": 0, "P": 86}, flags)
+	assert.Equal(t, "g0B0H0P86", text)
+	assert.Equal(t, sequence.Flags{"g": 0, "B": 0, "H": 0, "P": 86}, flags)
 
 	flags, text = s.ResamplerFlags(sequence.Note{FlagsText: "g10B20", Flags: sequence.Flags{"g": 10, "B": 20}})
-	require.Equal(t, "g10B20", text)
-	require.Equal(t, sequence.Flags{"g": 10, "B": 20}, flags)
+	assert.Equal(t, "g10B20", text)
+	assert.Equal(t, sequence.Flags{"g": 10, "B": 20}, flags)
 }
 
 func readAllSamples(t *testing.T, s *synth.Synth) []float32 {
@@ -133,7 +138,9 @@ func readAllSamples(t *testing.T, s *synth.Synth) []float32 {
 		if errors.Is(err, io.EOF) {
 			return out
 		}
-		require.NoError(t, err)
+		if !assert.NoError(t, err) {
+			return out
+		}
 	}
 }
 
@@ -158,7 +165,9 @@ func readTestVoicebank(t *testing.T, oto string) *voicebank.Voicebank {
 		"oto.ini":    &fstest.MapFile{Data: []byte(oto)},
 		"sample.wav": &fstest.MapFile{Data: sample},
 	})
-	require.NoError(t, err)
+	if !assert.NoError(t, err) {
+		t.FailNow()
+	}
 	return vb
 }
 
