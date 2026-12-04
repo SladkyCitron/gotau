@@ -14,6 +14,7 @@ import (
 
 	"github.com/SladkyCitron/gotau/cache"
 	"github.com/SladkyCitron/gotau/concat"
+	"github.com/SladkyCitron/gotau/internal/timeutil"
 	"github.com/SladkyCitron/gotau/phonemizer"
 	"github.com/SladkyCitron/gotau/resampler"
 	"github.com/SladkyCitron/gotau/sequence"
@@ -32,16 +33,20 @@ import (
 
 // Synth is the main singing voice synthsizer that renders notes into audio samples.
 type Synth struct {
-	vb        *voicebank.Voicebank
-	ph        phonemizer.Phonemizer
-	res       resampler.Resampler
-	cat       concat.Concatenator
-	resCache  cache.Cache
-	sched     *scheduler
-	sr        int
-	renderBuf []float32
-	readPos   int
-	prevNote  *sequence.Note
+	vb               *voicebank.Voicebank
+	ph               phonemizer.Phonemizer
+	res              resampler.Resampler
+	cat              concat.Concatenator
+	resCache         cache.Cache
+	defaultFlags     sequence.Flags
+	defaultFlagsText string
+	sched            *scheduler
+	sr               int
+	renderBuf        []float32
+	readPos          int
+	prevNote         *sequence.Note
+	renderedNotes    []sequence.Note
+	prevPreutterMs   float64
 }
 
 // New creates a new [Synth] with the given sample rate, voicebank, resampler, and concatenator.
@@ -76,6 +81,17 @@ func (s *Synth) SetResamplerCache(c cache.Cache) {
 	s.resCache = c
 }
 
+// SetDefaultResamplerFlags sets the resampler flags used when a note has none.
+func (s *Synth) SetDefaultResamplerFlags(flags string) error {
+	parsed, err := sequence.ParseFlags(flags)
+	if err != nil {
+		return fmt.Errorf("gotau Synth: invalid default resampler flags: %w", err)
+	}
+	s.defaultFlags = parsed
+	s.defaultFlagsText = flags
+	return nil
+}
+
 // SetResolution sets the timing resolution in ticks per quarter note (TPQN).
 //
 // Higher values increase timing precision but may result in more scheduling
@@ -108,32 +124,39 @@ func (s *Synth) EnqueueSequence(seq sequence.Sequence) {
 }
 
 func (s *Synth) ReadSamples(p []float32) (int, error) {
+	if len(p) == 0 {
+		return 0, nil
+	}
+
+	// A later wavtool call can modify the already-rendered tail to apply the
+	// overlap with the next note. Render the queued sequence before exposing
+	// any samples so those changes are included in the output.
+	for len(s.sched.queue) > 0 {
+		note, _ := s.sched.pop()
+		var prev *sequence.Note
+		if s.prevNote != nil {
+			prev = s.prevNote
+		}
+		var next *sequence.Note
+		if peek, ok := s.sched.peek(); ok {
+			next = &peek
+		}
+
+		if err := s.renderNotes(note, prev, next); err != nil {
+			return 0, fmt.Errorf("gotau Synth: failed to render note %q: %w", note.Lyric, err)
+		}
+		s.renderedNotes = append(s.renderedNotes, note)
+		s.prevNote = &note
+	}
+	s.padRenderBufToTick(s.sched.tickPos)
+
 	n := 0
-	// fill the buffer and output as much as possible
 	for n < len(p) {
-		// if the whole buffer has been read, render more notes
-		for s.readPos >= len(s.renderBuf) {
-			if len(s.sched.queue) == 0 {
-				if n == 0 {
-					return 0, io.EOF
-				}
-				return n, nil
+		if s.readPos >= len(s.renderBuf) {
+			if n == 0 {
+				return 0, io.EOF
 			}
-
-			note, _ := s.sched.pop()
-			var prev *sequence.Note
-			if s.prevNote != nil {
-				prev = s.prevNote
-			}
-			var next *sequence.Note
-			if peek, ok := s.sched.peek(); ok {
-				next = &peek
-			}
-
-			if err := s.renderNotes(note, prev, next); err != nil {
-				return n, fmt.Errorf("gotau Synth: failed to render note %q: %w", note.Lyric, err)
-			}
-			s.prevNote = &note
+			return n, nil
 		}
 
 		copied := copy(p[n:], s.renderBuf[s.readPos:])
@@ -178,9 +201,17 @@ func (s *Synth) renderNotes(note sequence.Note, prev *sequence.Note, next *seque
 		}
 	}
 
+	pitchNotes := make([]sequence.Note, 0, len(s.renderedNotes)+1+len(s.sched.queue))
+	pitchNotes = append(pitchNotes, s.renderedNotes...)
+	pitchNoteIndex := len(pitchNotes)
+	pitchNotes = append(pitchNotes, note)
+	pitchNotes = append(pitchNotes, s.sched.queue...)
+
 	// get preutterance and overlap of next note
 	var nextPreutter float64
 	var nextOverlap float64
+	var nextOtoEntry otoini.Entry
+	var hasNextOto bool
 	if next != nil {
 		nextPhonemes := slices.Collect(s.ph.Phonemize([]phonemizer.Note{*phNext}, &phNotes[0], nil))
 		if len(nextPhonemes) > 0 {
@@ -190,7 +221,9 @@ func (s *Synth) renderNotes(note sequence.Note, prev *sequence.Note, next *seque
 					nextPrefix = entry
 				}
 			}
-			if nextOtoEntry, ok := s.resolvePhoneme(nextPhonemes[0], nextPrefix); ok {
+			if entry, ok := s.resolvePhoneme(nextPhonemes[0], nextPrefix); ok {
+				nextOtoEntry = entry
+				hasNextOto = true
 				nextPreutter = s.getPreutter(nextOtoEntry, *next)
 				nextOverlap = s.getOverlap(nextOtoEntry, *next)
 			}
@@ -210,51 +243,30 @@ func (s *Synth) renderNotes(note sequence.Note, prev *sequence.Note, next *seque
 
 		if !ok {
 			s.debugLog("fallback silence", note)
-			silenceSec := s.sched.ticksToSeconds(note.Duration) - nextPreutter/1000
-			silenceSec = math.Max(0, silenceSec) // guard to prevent runtime panics
-			buf := make([]float32, int(silenceSec*float64(s.sr)))
-			s.renderBuf = append(s.renderBuf, buf...)
+			s.padRenderBufToTick(note.Position + note.Duration)
 			s.sched.tickPos = note.Position + note.Duration
+			s.prevPreutterMs = 0
 			return nil
 		}
 
-		if err := s.renderSingleNote(notes[ph.Index], otoEntry, nextPreutter, nextOverlap, next); err != nil {
+		currentPreutter, currentOverlap := s.adjustPreutterOverlap(otoEntry, note, prev, s.prevPreutterMs)
+		if next != nil && hasNextOto {
+			nextPreutter, nextOverlap = s.adjustPreutterOverlap(nextOtoEntry, *next, &note, currentPreutter)
+		}
+		if err := s.renderSingleNote(notes[ph.Index], otoEntry, currentPreutter, currentOverlap, nextPreutter, nextOverlap, prev, next, pitchNotes, pitchNoteIndex); err != nil {
 			return fmt.Errorf("failed to render phoneme %q: %w", otoEntry.Alias, err)
 		}
+		s.prevPreutterMs = currentPreutter
 	}
 	s.sched.tickPos = note.Position + note.Duration
 	return nil
 }
 
-func (s *Synth) renderSingleNote(note sequence.Note, otoEntry otoini.Entry, nextPreutterMs float64, nextOverlap float64, next *sequence.Note) error {
-	// get preutterance of current note
-	preutterMs := s.getPreutter(otoEntry, note)
+func (s *Synth) renderSingleNote(note sequence.Note, otoEntry otoini.Entry, preutterMs, overlapMs, nextPreutterMs, nextOverlap float64, prev, next *sequence.Note, pitchNotes []sequence.Note, pitchNoteIndex int) error {
 	preutterSec := preutterMs / 1000
 
-	// emit possible silence before note
-	if startTick := note.Position - s.sched.secondsToTicks(preutterSec); startTick > s.sched.tickPos {
-		s.debugLog("silence", note)
-		silenceSec := s.sched.ticksToSeconds(note.Position-s.sched.tickPos) - preutterSec
-		silenceSec = math.Max(0, silenceSec) // guard to prevent runtime panics
-		buf := make([]float32, int(silenceSec*float64(s.sr)))
-		var err error
-		s.renderBuf, err = s.cat.Concatenate(s.renderBuf, buf, concat.ConcatenateConfig{
-			Duration:    startTick - s.sched.tickPos,
-			Tempo:       s.sched.bpm,
-			Resolution:  s.sched.tpqn,
-			AudioFormat: afmt.Format{SampleRate: freq.Frequency(s.sr) * freq.Hertz, NumChannels: 1},
-			Envelope: umath.Envelope{
-				{X: 0, Y: 0},
-				{X: 0, Y: 0},
-				{X: 0, Y: 0},
-				{X: 0, Y: 0},
-			},
-		})
-		if err != nil {
-			return fmt.Errorf("failed to concatenate silence: %w", err)
-		}
-		s.sched.tickPos = startTick
-	}
+	startSec := s.sched.ticksToSeconds(note.Position) - preutterSec
+	s.padRenderBufToFrame(int(math.Round(startSec * float64(s.sr))))
 
 	durationMs := s.sched.ticksToSeconds(note.Duration) * 1000
 	timing := CalculateResamplerTiming(otoEntry, note, durationMs, preutterMs, next, nextPreutterMs, nextOverlap)
@@ -263,12 +275,14 @@ func (s *Synth) renderSingleNote(note sequence.Note, otoEntry otoini.Entry, next
 	// Generate the pitch bend curve from the resampler output start.
 	const pitchIntervalTicks = 5
 	pitchIntervalMs := s.sched.ticksToSeconds(pitchIntervalTicks) * 1000
-	pitchBend := samplePitchBend(note.PitchBend, pitchLeadingMs, timing.Length, pitchIntervalMs)
+	pitchBend := samplePitchBend(pitchNotes, pitchNoteIndex, s.sched.tpqn, s.sched.bpm, pitchLeadingMs, timing.Length, pitchIntervalMs)
 
+	flags, flagsText := s.resamplerFlags(note)
 	resampleCfg := resampler.ResampleConfig{
 		Pitch:       note.Note,
-		Velocity:    note.Velocity,
-		Flags:       note.Flags,
+		Velocity:    float64(resamplerVelocity(note.Velocity)),
+		Flags:       flags,
+		FlagsString: flagsText,
 		Offset:      timing.Offset,
 		Length:      timing.Length,
 		Consonant:   timing.Consonant,
@@ -394,15 +408,14 @@ func (s *Synth) renderSingleNote(note sequence.Note, otoEntry otoini.Entry, next
 		}()
 	}
 
-	correction := preutterMs - nextPreutterMs + nextOverlap
 	concatCfg := concat.ConcatenateConfig{
-		Offset:      s.getStartPoint(note),
+		Offset:      timing.SkipOver,
 		Duration:    note.Duration,
 		Tempo:       s.sched.bpm,
 		Resolution:  s.sched.tpqn,
-		LengthDelta: correction,
-		Overlap:     s.getOverlap(otoEntry, note),
-		Envelope:    note.Envelope,
+		LengthDelta: timing.LengthCorrection,
+		Overlap:     overlapMs,
+		Envelope:    wavtoolEnvelope(note.Envelope, note, durationMs, preutterMs, overlapMs, prev, next, nextPreutterMs, nextOverlap),
 		AudioFormat: afmt.Format{SampleRate: freq.Frequency(s.sr) * freq.Hertz, NumChannels: 1},
 	}
 	s.renderBuf, err = s.cat.Concatenate(s.renderBuf, noteBuf, concatCfg)
@@ -422,17 +435,117 @@ func (s *Synth) renderSingleNote(note sequence.Note, otoEntry otoini.Entry, next
 	return nil
 }
 
-func samplePitchBend(curve umath.Curve, leadingMs, lengthMs, intervalMs float64) []float64 {
+func (s *Synth) padRenderBufToTick(tick int) {
+	frame := int(math.Round(s.sched.ticksToSeconds(tick) * float64(s.sr)))
+	s.padRenderBufToFrame(frame)
+}
+
+func (s *Synth) padRenderBufToFrame(frame int) {
+	if frame > len(s.renderBuf) {
+		s.renderBuf = append(s.renderBuf, make([]float32, frame-len(s.renderBuf))...)
+	}
+}
+
+func (s *Synth) resamplerFlags(note sequence.Note) (sequence.Flags, string) {
+	if note.FlagsText != "" {
+		return note.Flags, note.FlagsText
+	}
+	if len(note.Flags) > 0 {
+		return note.Flags, note.Flags.String()
+	}
+	return s.defaultFlags, s.defaultFlagsText
+}
+
+func wavtoolEnvelope(envelope umath.Envelope, note sequence.Note, durationMs, preutterMs, overlapMs float64, prev, next *sequence.Note, nextPreutterMs, nextOverlapMs float64) umath.Envelope {
+	volume := note.Intensity * 100
+	decayVolume := volume
+	if len(envelope) > 2 {
+		decayVolume *= float64(int(envelope[2].Y*100)) / 100
+	}
+
+	fadeIn := 5.0
+	if prev != nil && prev.Position+prev.Duration == note.Position && overlapMs > 0 {
+		fadeIn = overlapMs
+	}
+	envelopeStart := -preutterMs
+	envelopeFadeIn := math.Max(envelopeStart+5, envelopeStart+fadeIn)
+	envelopeSustain := math.Max(0, envelopeFadeIn)
+
+	tailIntrude := 0.0
+	tailOverlap := 0.0
+	nextAdjacent := next != nil && next.Position == note.Position+note.Duration
+	if nextAdjacent {
+		tailIntrude = math.Max(nextPreutterMs, nextPreutterMs-nextOverlapMs)
+		tailOverlap = math.Max(nextOverlapMs, 0)
+	}
+	envelopeEnd := durationMs - tailIntrude + tailOverlap
+	fadeOut := 35.0
+	if nextAdjacent && nextOverlapMs > 0 {
+		fadeOut = tailOverlap
+	}
+	envelopeRelease := math.Max(envelopeSustain, envelopeEnd-fadeOut)
+
+	return umath.Envelope{
+		{X: 0, Y: 0},
+		{X: envelopeFadeIn - envelopeStart, Y: volume / 100},
+		{X: envelopeEnd - envelopeRelease, Y: decayVolume / 100},
+		{X: 0, Y: 0},
+		{X: envelopeSustain - envelopeFadeIn, Y: volume / 100},
+	}
+}
+
+func samplePitchBend(notes []sequence.Note, noteIndex, tpqn int, bpm, leadingMs, lengthMs, intervalMs float64) []float64 {
+	note := notes[noteIndex]
 	count := max(0, int(math.Ceil(lengthMs/intervalMs)))
 	pitchBend := make([]float64, count)
 	for i := range pitchBend {
-		pitch := curve.AtClamped(float64(i)*intervalMs - leadingMs)
-		if math.IsNaN(pitch) {
-			pitch = 0
+		localMs := float64(i)*intervalMs - leadingMs
+		baseNoteIndex := 0
+		for j := range notes {
+			notePositionMs := timeutil.TicksToSeconds(notes[j].Position-note.Position, tpqn, bpm) * 1000
+			if notePositionMs > localMs {
+				break
+			}
+			baseNoteIndex = j
+		}
+		baseNote := notes[baseNoteIndex]
+		pitch := float64(int(baseNote.Note)-int(note.Note)) * 100
+
+		for j := range notes {
+			curveNote := notes[j]
+			curveLocalMs := localMs - timeutil.TicksToSeconds(curveNote.Position-note.Position, tpqn, bpm)*1000
+			curveDurationMs := timeutil.TicksToSeconds(curveNote.Duration, tpqn, bpm) * 1000
+			if curveLocalMs >= curveDurationMs || !curveActiveAt(curveNote.PitchBend, curveLocalMs) {
+				continue
+			}
+
+			curveBaseNote := curveNote
+			if j > 0 {
+				previous := notes[j-1]
+				previousEndMs := timeutil.TicksToSeconds(previous.Position+previous.Duration-note.Position, tpqn, bpm) * 1000
+				if localMs < previousEndMs {
+					curveBaseNote = previous
+				}
+			}
+			pitch += float64(int(curveNote.Note)-int(curveBaseNote.Note))*100 + curveValue(curveNote.PitchBend, curveLocalMs)
 		}
 		pitchBend[i] = pitch
 	}
 	return pitchBend
+}
+
+func curveValue(curve umath.Curve, x float64) float64 {
+	if len(curve) == 0 {
+		return 0
+	}
+	return curve.AtClamped(x)
+}
+
+func curveActiveAt(curve umath.Curve, x float64) bool {
+	if len(curve) == 0 {
+		return false
+	}
+	return x >= math.Min(0, curve[0].X)
 }
 
 func (s *Synth) resolvePhoneme(ph phonemizer.Phoneme, prefix prefixmap.Prefix) (e otoini.Entry, ok bool) {
@@ -456,18 +569,7 @@ func (s *Synth) getPreutter(otoEntry otoini.Entry, note sequence.Note) float64 {
 	if note.Preutterance != nil {
 		return *note.Preutterance
 	}
-	return otoEntry.Preutterance
-}
-
-func (s *Synth) getStartPoint(note sequence.Note) float64 {
-	return effectiveStartPoint(note)
-}
-
-func effectiveStartPoint(note sequence.Note) float64 {
-	if note.StartPointOverride != nil {
-		return *note.StartPointOverride
-	}
-	return note.StartPoint * math.Pow(2, 1-note.Velocity/100)
+	return otoEntry.Preutterance * consonantStretch(note.Velocity)
 }
 
 func (s *Synth) getOverlap(otoEntry otoini.Entry, note sequence.Note) float64 {
@@ -477,7 +579,42 @@ func (s *Synth) getOverlap(otoEntry otoini.Entry, note sequence.Note) float64 {
 	if note.VoiceOverlap != nil {
 		return *note.VoiceOverlap
 	}
-	return otoEntry.Overlap
+	return otoEntry.Overlap * consonantStretch(note.Velocity)
+}
+
+func (s *Synth) adjustPreutterOverlap(otoEntry otoini.Entry, note sequence.Note, prev *sequence.Note, prevPreutterMs float64) (preutterMs, overlapMs float64) {
+	preutterMs = s.getPreutter(otoEntry, note)
+	overlapMs = s.getOverlap(otoEntry, note)
+	if prev == nil {
+		return math.Max(0, preutterMs), overlapMs
+	}
+
+	previousDuration := s.sched.ticksToSeconds(prev.Duration) * 1000
+	gap := s.sched.ticksToSeconds(note.Position-prev.Position-prev.Duration) * 1000
+	maxPreutter := preutterMs
+	if gap <= 0 {
+		if overlapMs > 0 && preutterMs-overlapMs > previousDuration*0.5 {
+			maxPreutter = previousDuration * 0.5 / (preutterMs - overlapMs) * preutterMs
+		}
+		maxPreutter = math.Min(maxPreutter, previousDuration)
+		if prevPreutterMs < 5 {
+			maxPreutter = math.Min(maxPreutter, previousDuration+prevPreutterMs-5)
+		}
+	} else if gap < preutterMs {
+		maxPreutter = gap
+	}
+	if preutterMs > maxPreutter {
+		ratio := maxPreutter / preutterMs
+		preutterMs = maxPreutter
+		overlapMs *= ratio
+	}
+	if overlapMs < 0 {
+		overlapMs = math.Max(overlapMs, math.Min(0, 35-previousDuration+preutterMs))
+	}
+	if previousDuration-preutterMs < 5 {
+		overlapMs = math.Max(overlapMs, 5-(previousDuration-preutterMs))
+	}
+	return math.Max(0, preutterMs), overlapMs
 }
 
 // ResamplerTiming contains the timing parameters for the resampler.
@@ -485,12 +622,13 @@ func (s *Synth) getOverlap(otoEntry otoini.Entry, note sequence.Note) float64 {
 // It's used internally by [Synth] to determine how to render the note with the
 // correct timing and pitch, but it's also exported for testing purposes.
 type ResamplerTiming struct {
-	Offset    float64
-	Length    float64
-	Consonant float64
-	Cutoff    float64
-	Leading   float64
-	SkipOver  float64
+	Offset           float64
+	Length           float64
+	Consonant        float64
+	Cutoff           float64
+	Leading          float64
+	SkipOver         float64
+	LengthCorrection float64
 }
 
 // CalculateResamplerTiming calculates the timing parameters for the resampler
@@ -507,7 +645,7 @@ func CalculateResamplerTiming(
 	nextPreutterMs float64,
 	nextOverlapMs float64,
 ) ResamplerTiming {
-	stretchRatio := math.Pow(2, 1-note.Velocity/100)
+	stretchRatio := math.Pow(2, 1-float64(resamplerVelocity(note.Velocity))/100)
 	pulledMs := math.Round((preutterMs/stretchRatio-otoEntry.Preutterance)*1000) / 1000
 	pulledMs = math.Max(0, math.Min(pulledMs, math.Max(0, otoEntry.Offset)))
 
@@ -522,24 +660,37 @@ func CalculateResamplerTiming(
 
 	durCorrection := preutterMs
 	if next != nil && next.Position == note.Position+note.Duration {
-		tailIntrude := math.Max(nextPreutterMs-nextOverlapMs, 0)
+		tailIntrude := math.Max(nextPreutterMs, nextPreutterMs-nextOverlapMs)
 		tailOverlap := math.Max(nextOverlapMs, 0)
 		durCorrection = preutterMs - tailIntrude + tailOverlap
 	}
 
-	length := durationMs + durCorrection + skipOver + effectiveStartPoint(note)
+	length := durationMs + durCorrection + skipOver
 	length = math.Max(length, consonant)
 	length = math.Ceil(length/50+0.5) * 50
 	length = math.Max(0, length)
 
 	return ResamplerTiming{
-		Offset:    offset,
-		Length:    length,
-		Consonant: consonant,
-		Cutoff:    cutoff,
-		Leading:   leading,
-		SkipOver:  skipOver,
+		Offset:           offset,
+		Length:           length,
+		Consonant:        consonant,
+		Cutoff:           cutoff,
+		Leading:          leading,
+		SkipOver:         skipOver,
+		LengthCorrection: durCorrection,
 	}
+}
+
+func resamplerVelocity(velocity float64) int {
+	// OpenUtau converts VEL percent to a float32 fraction before truncating it
+	// back to the integer value passed to classic resamplers.
+	return int(float32(velocity) * 0.01 * 100)
+}
+
+func consonantStretch(velocity float64) float64 {
+	// OpenUtau evaluates the VEL expression with float32 before calling Pow.
+	exponent := float32(1) - float32(velocity)/100
+	return math.Pow(2, float64(exponent))
 }
 
 func (s *Synth) debugLog(msg string, note sequence.Note) {

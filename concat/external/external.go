@@ -52,36 +52,30 @@ func (c *Concatenator) Concatenate(tail []float32, note []float32, cfg concat.Co
 		return nil, fmt.Errorf("external: failed to create temporary wav files: %w", err)
 	}
 
-	var length string
 	// most wavtools have TPQN 480 hardcoded so if our TPQN is 480 we use the wavtool length syntax
 	// and if it's anything other than 480 then we calculate the length here instead
-	if cfg.Resolution == 480 {
-		// ticks@bpm+-correction
-		length = fmt.Sprintf("%d@%.0f%+.0f", cfg.Duration, cfg.Tempo, cfg.LengthDelta)
-	} else {
-		length = strconv.FormatFloat((timeutil.TicksToSeconds(cfg.Duration, cfg.Resolution, cfg.Tempo)*1000)+cfg.LengthDelta, 'f', -1, 64)
-	}
+	length := FormatLength(cfg)
 
 	args := []string{
-		tailWav,                                  // output file
-		noteWav,                                  // input file
-		strconv.FormatInt(int64(cfg.Offset), 10), // STP
-		length,                                   // note length
-		strconv.FormatInt(int64(cfg.Envelope[0].X), 10),     // p1
-		strconv.FormatInt(int64(cfg.Envelope[1].X), 10),     // p2
-		strconv.FormatInt(int64(cfg.Envelope[2].X), 10),     // p3
-		strconv.FormatInt(int64(cfg.Envelope[0].Y*100), 10), // v1
-		strconv.FormatInt(int64(cfg.Envelope[1].Y*100), 10), // v2
-		strconv.FormatInt(int64(cfg.Envelope[2].Y*100), 10), // v3
-		strconv.FormatInt(int64(cfg.Envelope[3].Y*100), 10), // v4
-		strconv.FormatInt(int64(cfg.Overlap), 10),           // overlap
-		strconv.FormatInt(int64(cfg.Envelope[3].X), 10),     // p4
+		tailWav,                               // output file
+		noteWav,                               // input file
+		formatNumber(cfg.Offset),              // STP
+		length,                                // note length
+		formatNumber(cfg.Envelope[0].X),       // p1
+		formatNumber(cfg.Envelope[1].X),       // p2
+		formatNumber(cfg.Envelope[2].X),       // p3
+		formatNumber(cfg.Envelope[0].Y * 100), // v1
+		formatNumber(cfg.Envelope[1].Y * 100), // v2
+		formatNumber(cfg.Envelope[2].Y * 100), // v3
+		formatNumber(cfg.Envelope[3].Y * 100), // v4
+		formatNumber(cfg.Overlap),             // overlap
+		formatNumber(cfg.Envelope[3].X),       // p4
 	}
 	if len(cfg.Envelope) >= 5 {
 		args = append(
 			args,
-			strconv.FormatInt(int64(cfg.Envelope[4].X), 10),     // p5
-			strconv.FormatInt(int64(cfg.Envelope[4].Y*100), 10), // v5
+			formatNumber(cfg.Envelope[4].X),     // p5
+			formatNumber(cfg.Envelope[4].Y*100), // v5
 		)
 	}
 	cmd := exec.Command(c.cmdName, args...)
@@ -153,6 +147,24 @@ func (c *Concatenator) Concatenate(tail []float32, note []float32, cfg concat.Co
 		}
 		return out, nil
 	}
+}
+
+// FormatLength formats the length of a note for passing to an external wavtool.
+// If the resolution is 480, it uses the wavtool length syntax (duration@tempo+lengthDelta).
+// If the resolution is not 480, it calculates the length in milliseconds and adds the lengthDelta.
+func FormatLength(cfg concat.ConcatenateConfig) string {
+	if cfg.Resolution != 480 {
+		return formatNumber(timeutil.TicksToSeconds(cfg.Duration, cfg.Resolution, cfg.Tempo)*1000 + cfg.LengthDelta)
+	}
+	delta := formatNumber(cfg.LengthDelta)
+	if cfg.LengthDelta >= 0 {
+		delta = "+" + delta
+	}
+	return strconv.Itoa(cfg.Duration) + "@" + formatNumber(cfg.Tempo) + delta
+}
+
+func formatNumber(value float64) string {
+	return strconv.FormatFloat(value, 'f', -1, 64)
 }
 
 func (c *Concatenator) createTempWav(tail []float32, note []float32, cfg concat.ConcatenateConfig) (string, string, error) {

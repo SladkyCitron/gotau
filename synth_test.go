@@ -31,9 +31,10 @@ func TestCalculateResamplerTiming(t *testing.T) {
 	assert.Equal(t, 250.0, moTiming.Length)
 	assert.Equal(t, 80.0, moTiming.Consonant)
 	assert.Equal(t, 49.0, moTiming.Cutoff)
+	assert.Equal(t, 45.0, moTiming.LengthCorrection)
 
 	moWithStartPoint := gotau.CalculateResamplerTiming(mo, sequence.Note{Position: 0, Duration: 240, Velocity: 100, StartPoint: 20}, 170.45454545454547, 30, &nextA, 5, 20)
-	assert.Equal(t, 300.0, moWithStartPoint.Length)
+	assert.Equal(t, moTiming.Length, moWithStartPoint.Length)
 
 	nextMo := sequence.Note{Position: 480, Duration: 240, Velocity: 100}
 	aTiming := gotau.CalculateResamplerTiming(a, sequence.Note{Position: 240, Duration: 240, Velocity: 100}, 170.45454545454547, 5, &nextMo, 30, 14)
@@ -41,4 +42,18 @@ func TestCalculateResamplerTiming(t *testing.T) {
 	assert.Equal(t, 200.0, aTiming.Length)
 	assert.Equal(t, 56.0, aTiming.Consonant)
 	assert.Equal(t, 73.0, aTiming.Cutoff)
+	assert.Equal(t, -11.0, aTiming.LengthCorrection)
+}
+
+func TestCalculateResamplerTimingOnlyCorrectsAdjacentNotes(t *testing.T) {
+	oto := otoini.Entry{Preutterance: 100}
+	note := sequence.Note{Position: 0, Duration: 240, Velocity: 100}
+	adjacent := sequence.Note{Position: 240, Duration: 240, Velocity: 100}
+	gapped := sequence.Note{Position: 480, Duration: 240, Velocity: 100}
+
+	adjacentTiming := gotau.CalculateResamplerTiming(oto, note, 250, 100, &adjacent, 140, 20)
+	gappedTiming := gotau.CalculateResamplerTiming(oto, note, 250, 100, &gapped, 140, 20)
+
+	assert.Equal(t, -20.0, adjacentTiming.LengthCorrection)
+	assert.Equal(t, 100.0, gappedTiming.LengthCorrection)
 }

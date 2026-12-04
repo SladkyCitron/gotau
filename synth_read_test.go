@@ -1,0 +1,194 @@
+package gotau
+
+import (
+	"encoding/binary"
+	"io"
+	"testing"
+	"testing/fstest"
+
+	"github.com/SladkyCitron/gotau/concat"
+	"github.com/SladkyCitron/gotau/resampler"
+	"github.com/SladkyCitron/gotau/sequence"
+	"github.com/SladkyCitron/gotau/umath"
+	"github.com/SladkyCitron/gotau/voicebank"
+	"github.com/SladkyCitron/resona/aio"
+	"github.com/stretchr/testify/require"
+	"gitlab.com/gomidi/midi/v2"
+)
+
+func TestWavtoolEnvelopeMatchesClassicArgumentLayout(t *testing.T) {
+	note := sequence.Note{Position: 0, Duration: 240, Intensity: 1}
+	next := sequence.Note{Position: 240, Duration: 240}
+	envelope := umath.Envelope{{X: 0, Y: 0}, {X: 5, Y: 1}, {X: 35, Y: 1}, {X: 0, Y: 0}}
+
+	got := wavtoolEnvelope(envelope, note, 136.363636, 30, 14, nil, &next, 5, 20)
+	require.Equal(t, umath.Envelope{
+		{X: 0, Y: 0},
+		{X: 5, Y: 1},
+		{X: 20, Y: 1},
+		{X: 0, Y: 0},
+		{X: 25, Y: 1},
+	}, got)
+	require.Equal(t, envelope[2], umath.XY[float64]{X: 35, Y: 1})
+
+	previous := note
+	note = sequence.Note{Position: 240, Duration: 240, Intensity: 0.95}
+	next.Position = 480
+	got = wavtoolEnvelope(envelope, note, 136.363636, 5, 20, &previous, &next, 30, 14)
+	require.Equal(t, umath.Envelope{
+		{X: 0, Y: 0},
+		{X: 20, Y: 0.95},
+		{X: 14, Y: 0.95},
+		{X: 0, Y: 0},
+		{X: 0, Y: 0.95},
+	}, got)
+}
+
+func TestReadSamplesIncludesTailChangesFromLaterConcatenations(t *testing.T) {
+	vb := readTestVoicebank(t, "sample.wav=a,0,100,0,0,50\n")
+
+	s := New(44100, vb, &readTestResampler{}, &readTestConcatenator{})
+	s.SetResolution(480)
+	s.SetTempo(120)
+	s.Enqueue(
+		sequence.Note{Position: 0, Duration: 240, Lyric: "a", Note: midi.Note(60), Velocity: 100},
+		sequence.Note{Position: 240, Duration: 240, Lyric: "a", Note: midi.Note(62), Velocity: 100},
+	)
+
+	out := make([]float32, 1)
+	n, err := s.ReadSamples(out)
+	require.NoError(t, err)
+	require.Equal(t, 1, n)
+	require.Equal(t, float32(9), out[0])
+}
+
+func TestMissingPhonemePreservesScheduledGapBeforeNextNote(t *testing.T) {
+	vb := readTestVoicebank(t, "sample.wav=present,0,100,0,100,0\n")
+	cat := &readTestRecordingConcatenator{}
+	s := New(44100, vb, &readTestResampler{}, cat)
+	s.SetResolution(480)
+	s.SetTempo(120)
+	s.Enqueue(
+		sequence.Note{Position: 0, Duration: 240, Lyric: "missing", Note: midi.Note(60), Velocity: 100},
+		sequence.Note{Position: 960, Duration: 240, Lyric: "present", Note: midi.Note(60), Velocity: 100},
+	)
+
+	_, err := s.ReadSamples(make([]float32, 1))
+	require.NoError(t, err)
+
+	require.Len(t, cat.tailLengths, 1)
+	require.Equal(t, int(0.9*44100), cat.tailLengths[0])
+	require.Equal(t, int(1.25*44100), len(s.renderBuf))
+}
+
+func TestReadSamplesAlignsNotesToAbsoluteTimelineAfterShortWavtoolOutput(t *testing.T) {
+	vb := readTestVoicebank(t, "sample.wav=a,0,100,0,0,0\n")
+	cat := &readTestRecordingConcatenator{}
+	s := New(44100, vb, &readTestResampler{}, cat)
+	s.SetResolution(480)
+	s.SetTempo(120)
+	s.Enqueue(
+		sequence.Note{Position: 0, Duration: 240, Lyric: "a", Note: midi.Note(60), Velocity: 100},
+		sequence.Note{Position: 240, Duration: 240, Lyric: "a", Note: midi.Note(62), Velocity: 100},
+	)
+
+	_, err := s.ReadSamples(make([]float32, 1))
+	require.NoError(t, err)
+
+	require.Equal(t, []int{0, int(0.25*44100)}, cat.tailLengths)
+	require.Equal(t, int(0.5*44100), len(s.renderBuf))
+}
+
+func TestReadSamplesDoesNotAppendTrailingSequenceRest(t *testing.T) {
+	s := New(44100, readTestVoicebank(t, ""), &readTestResampler{}, &concat.Append{})
+	s.EnqueueSequence(sequence.Sequence{
+		Metadata:    sequence.Metadata{Resolution: 480, Tempo: 120},
+		Notes:       []sequence.Note{{Position: 0, Duration: 240, Lyric: "missing", Note: midi.Note(60), Velocity: 100}},
+		EndPosition: 480,
+	})
+
+	_, err := s.ReadSamples(make([]float32, 1))
+	require.NoError(t, err)
+	require.Equal(t, int(0.25*44100), len(s.renderBuf))
+	require.Zero(t, s.renderBuf[len(s.renderBuf)-1])
+}
+
+func TestSynthDefaultFlagsAreUsedOnlyWhenNoteFlagsAreAbsent(t *testing.T) {
+	s := New(44100, readTestVoicebank(t, ""), &readTestResampler{}, &concat.Append{})
+	require.NoError(t, s.SetDefaultResamplerFlags("g0B0H0P86"))
+
+	flags, text := s.resamplerFlags(sequence.Note{})
+	require.Equal(t, "g0B0H0P86", text)
+	require.Equal(t, sequence.Flags{"g": 0, "B": 0, "H": 0, "P": 86}, flags)
+
+	flags, text = s.resamplerFlags(sequence.Note{FlagsText: "g10B20", Flags: sequence.Flags{"g": 10, "B": 20}})
+	require.Equal(t, "g10B20", text)
+	require.Equal(t, sequence.Flags{"g": 10, "B": 20}, flags)
+}
+
+func readTestVoicebank(t *testing.T, oto string) *voicebank.Voicebank {
+	t.Helper()
+
+	sample := make([]byte, 46)
+	copy(sample, "RIFF")
+	binary.LittleEndian.PutUint32(sample[4:], uint32(len(sample)-8))
+	copy(sample[8:], "WAVEfmt ")
+	binary.LittleEndian.PutUint32(sample[16:], 16)
+	binary.LittleEndian.PutUint16(sample[20:], 1)
+	binary.LittleEndian.PutUint16(sample[22:], 1)
+	binary.LittleEndian.PutUint32(sample[24:], 44100)
+	binary.LittleEndian.PutUint32(sample[28:], 88200)
+	binary.LittleEndian.PutUint16(sample[32:], 2)
+	binary.LittleEndian.PutUint16(sample[34:], 16)
+	copy(sample[36:], "data")
+	binary.LittleEndian.PutUint32(sample[40:], 2)
+
+	vb, err := voicebank.Open(fstest.MapFS{
+		"oto.ini":    &fstest.MapFile{Data: []byte(oto)},
+		"sample.wav": &fstest.MapFile{Data: sample},
+	})
+	require.NoError(t, err)
+	return vb
+}
+
+type readTestResampler struct{}
+
+func (*readTestResampler) ID() string { return "read-test" }
+
+func (*readTestResampler) Resample(_ aio.SampleReader, _ resampler.ResampleConfig) (aio.SampleReader, error) {
+	return &readTestSampleReader{samples: []float32{1, 2, 3}}, nil
+}
+
+type readTestSampleReader struct {
+	samples []float32
+}
+
+func (r *readTestSampleReader) ReadSamples(p []float32) (int, error) {
+	if len(r.samples) == 0 {
+		return 0, io.EOF
+	}
+	n := copy(p, r.samples)
+	r.samples = r.samples[n:]
+	return n, nil
+}
+
+type readTestConcatenator struct {
+	calls int
+}
+
+func (c *readTestConcatenator) Concatenate(tail, note []float32, _ concat.ConcatenateConfig) ([]float32, error) {
+	c.calls++
+	if c.calls > 1 && len(tail) > 0 {
+		tail[0] = 9
+	}
+	return append(tail, note...), nil
+}
+
+type readTestRecordingConcatenator struct {
+	tailLengths []int
+}
+
+func (c *readTestRecordingConcatenator) Concatenate(tail, note []float32, _ concat.ConcatenateConfig) ([]float32, error) {
+	c.tailLengths = append(c.tailLengths, len(tail))
+	return append(tail, note...), nil
+}

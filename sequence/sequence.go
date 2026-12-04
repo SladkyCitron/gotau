@@ -15,6 +15,9 @@ type Sequence struct {
 
 	// Notes is the list of notes. It should be sorted by position (ascending).
 	Notes []Note
+
+	// EndPosition is the sequence end in MIDI ticks, including trailing rests.
+	EndPosition int
 }
 
 // Metadata represents the metadata of a sequence.
@@ -86,6 +89,9 @@ type Note struct {
 
 	// Flags are the flags for passing to the resampler. These can be resampler-specific.
 	Flags Flags
+
+	// FlagsText preserves the original resampler flag order when available.
+	FlagsText string
 }
 
 // Sequencer is the interface for something that can produce a [Sequence].
@@ -94,13 +100,13 @@ type Sequencer interface {
 	Sequence() (Sequence, error)
 }
 
-// Len returns the sequence's length in MIDI ticks.
+// Len returns the sequence's length in MIDI ticks, including gaps and trailing rests.
 func (s Sequence) Len() int {
-	len := 0
+	length := s.EndPosition
 	for _, note := range s.Notes {
-		len += note.Duration
+		length = max(length, note.Position+note.Duration)
 	}
-	return len
+	return length
 }
 
 // Duration returns the sequence's length as a [time.Duration].

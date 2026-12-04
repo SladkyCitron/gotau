@@ -65,18 +65,18 @@ func (f *File) Sequence() (sequence.Sequence, error) {
 			Intensity:            note.Intensity / 100,
 			Velocity:             note.Velocity,
 			Modulation:           note.Modulation,
-			Preutterance:         note.Preutterance,
 			PreutteranceOverride: note.PreutteranceOverride,
-			VoiceOverlap:         note.VoiceOverlap,
 			StartPoint:           note.StartPoint,
 			VoiceOverlapOverride: note.VoiceOverlapOverride,
 			StartPointOverride:   note.StartPointOverride,
 			Envelope:             envelopeToCurve(note.Envelope),
 			PitchBend:            pitchBendToCurve(note.PitchBend, f.Settings.Mode2, noteDurMs, timeutil.TicksToSeconds(5, seq.Metadata.Resolution, seq.Metadata.Tempo)*1000),
 			Flags:                flags,
+			FlagsText:            note.Flags,
 		})
 		position += note.Length
 	}
+	seq.EndPosition = position
 	return seq, nil
 }
 
@@ -90,9 +90,10 @@ func envelopeToCurve(env *Envelope) umath.Envelope {
 	points = append(points, umath.XY[float64]{X: env.P1, Y: env.V1 / 100})
 	points = append(points, umath.XY[float64]{X: env.P2, Y: env.V2 / 100})
 	points = append(points, umath.XY[float64]{X: env.P3, Y: env.V3 / 100})
-	points = append(points, umath.XY[float64]{X: env.P4, Y: env.V3 / 100})
+	points = append(points, umath.XY[float64]{X: env.P4, Y: env.V4 / 100})
+	// OpenUtau parses the legacy UST decay but does not apply it when importing.
+	points[2].Y = 1
 	if env.HasRelease {
-		points[3].Y = env.V4 / 100
 		points = append(points, umath.XY[float64]{X: env.P5, Y: env.V5 / 100})
 	}
 
@@ -183,11 +184,12 @@ func pitchBendToCurve(pb *PitchBend, mode2 bool, noteDurMs, mode1StepMs float64)
 		})
 	}
 
-	// final point
-	points = append(points, umath.CurvePoint{
-		X: pb.Start.X*tickMs + noteDurMs,
-		Y: y * 10, // convert deci-semitones to cents
-	})
+	if x < noteDurMs {
+		points = append(points, umath.CurvePoint{
+			X: noteDurMs,
+			Y: y * 10, // convert deci-semitones to cents
+		})
+	}
 
 	slices.SortFunc(points, func(a, b umath.CurvePoint) int {
 		return cmp.Compare(a.X, b.X)

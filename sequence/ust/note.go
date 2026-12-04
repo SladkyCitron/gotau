@@ -23,7 +23,7 @@ type Note struct {
 	Flags                string     // Flags is a string of flags for passing to the resampler. These can be resampler-specific.
 }
 
-// IsLyricRest checks whether the lyrics is a rest / pause (e.g. "-", "R").
+// IsLyricRest checks whether the lyric is the UST rest marker.
 func IsLyricRest(s string) bool {
-	return s == "-" || s == "R"
+	return s == "R"
 }

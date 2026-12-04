@@ -171,9 +171,12 @@ func (r *Resampler) AnalysisExt() string {
 }
 
 func (r *Resampler) runCmd(input, output string, cfg resampler.ResampleConfig) error {
-	flags := "?"
-	if len(cfg.Flags) > 0 {
+	flags := cfg.FlagsString
+	if flags == "" && len(cfg.Flags) > 0 {
 		flags = cfg.Flags.String()
+	}
+	if flags == "" {
+		flags = "?"
 	}
 
 	cmd := exec.Command(
@@ -210,6 +213,8 @@ func (r *Resampler) createTempWav(in aio.SampleReader, cfg resampler.ResampleCon
 	_ = binary.Write(h, binary.LittleEndian, cfg.Velocity)
 	flags, _ := cfg.Flags.MarshalBinary()
 	_, _ = h.Write(flags)
+	_ = binary.Write(h, binary.LittleEndian, uint64(len(cfg.FlagsString)))
+	_, _ = h.WriteString(cfg.FlagsString)
 	_ = binary.Write(h, binary.LittleEndian, cfg.Offset)
 	_ = binary.Write(h, binary.LittleEndian, cfg.Length)
 	_ = binary.Write(h, binary.LittleEndian, cfg.Consonant)

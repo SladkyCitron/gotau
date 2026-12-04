@@ -23,6 +23,14 @@ func TestSequence_Len(t *testing.T) {
 	assert.Equal(t, 1920, seq.Len())
 }
 
+func TestSequence_LenIncludesGapsAndTrailingRests(t *testing.T) {
+	seq := sequence.Sequence{
+		Notes:       []sequence.Note{{Position: 240, Duration: 480}},
+		EndPosition: 960,
+	}
+	assert.Equal(t, 960, seq.Len())
+}
+
 func TestSequence_Duration(t *testing.T) {
 	seq := sequence.Sequence{
 		Metadata: sequence.Metadata{
