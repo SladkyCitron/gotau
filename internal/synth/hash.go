@@ -9,7 +9,7 @@ import (
 	"github.com/SladkyCitron/gotau/resampler"
 )
 
-const keyVersion uint64 = 2
+const keyVersion uint64 = 1
 
 func (s *Synth) getKeyFunc(cfg resampler.ResampleConfig, path string, fileinfo fs.FileInfo) cache.KeyFunc {
 	mtime, err := fileinfo.ModTime().MarshalBinary()
