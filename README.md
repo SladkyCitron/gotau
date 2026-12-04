@@ -68,4 +68,5 @@ The GoTAU [logo](assets/logo-master.svg), [icon](assets/icon-master.svg), and ot
 
 - UTAU by Ameya/Ayame (飴屋／菖蒲)
 - [OpenUtau](https://github.com/openutau/OpenUtau)
+- [utsu](https://github.com/titinko/utsu)
 - The Vocaloid & UTAU community
