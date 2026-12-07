@@ -167,7 +167,7 @@ func formatNumber(value float64) string {
 	return strconv.FormatFloat(value, 'f', -1, 64)
 }
 
-func (c *Concatenator) createTempWav(tail []float32, note []float32, cfg concat.ConcatenateConfig) (string, string, error) {
+func (c *Concatenator) createTempWav(tail []float32, note []float32, cfg concat.ConcatenateConfig) (tailPath, notePath string, retErr error) {
 	// create filename
 	h := xxh3.New()
 	_, _ = h.WriteString(c.cmdName)
@@ -185,8 +185,8 @@ func (c *Concatenator) createTempWav(tail []float32, note []float32, cfg concat.
 		_ = binary.Write(h, binary.LittleEndian, cfg.Envelope[i].Y)
 	}
 	sum := h.Sum64()
-	tailPath := filepath.Join(os.TempDir(), fmt.Sprintf("gotau-externalconcat-tail-%016x.wav", sum))
-	notePath := filepath.Join(os.TempDir(), fmt.Sprintf("gotau-externalconcat-note-%016x.wav", sum))
+	tailPath = filepath.Join(os.TempDir(), fmt.Sprintf("gotau-externalconcat-tail-%016x.wav", sum))
+	notePath = filepath.Join(os.TempDir(), fmt.Sprintf("gotau-externalconcat-note-%016x.wav", sum))
 
 	var wavFormat uint16
 	switch c.sampleFmt.Encoding {
@@ -202,7 +202,11 @@ func (c *Concatenator) createTempWav(tail []float32, note []float32, cfg concat.
 	if err != nil {
 		return "", "", err
 	}
-	defer tailFile.Close()
+	defer func() {
+		if err := tailFile.Close(); err != nil {
+			retErr = errors.Join(retErr, fmt.Errorf("failed to close temporary tail wav: %w", err))
+		}
+	}()
 	tailEnc, err := wav.NewEncoder(tailFile, cfg.AudioFormat, c.sampleFmt, wavFormat)
 	if err != nil {
 		return "", "", err
@@ -218,7 +222,11 @@ func (c *Concatenator) createTempWav(tail []float32, note []float32, cfg concat.
 	if err != nil {
 		return "", "", err
 	}
-	defer noteFile.Close()
+	defer func() {
+		if err := noteFile.Close(); err != nil {
+			retErr = errors.Join(retErr, fmt.Errorf("failed to close temporary note wav: %w", err))
+		}
+	}()
 	noteEnc, err := wav.NewEncoder(noteFile, cfg.AudioFormat, c.sampleFmt, wavFormat)
 	if err != nil {
 		return "", "", err
