@@ -4,16 +4,17 @@ GoTAU is an open-source project, and contributions are welcome!
 
 Whether you're a developer, a designer, a music producer, or just someone who wants to help improve the project, there are many ways to contribute.
 
-## Filing an issue in the GitHub issue
+## Filing an issue
 
-File an issue in the GitHub issues, if you find a problem or have a feature request but this is not filed.
+If you find a problem or have a feature request, please check whether an existing issue already covers it. If not, feel free to open a new issue on GitHub.
 
-Except for very trivial fixes like fixing misspelling, it is a must to have an issue.
+Except for trivial changes, such as fixing typos, please create an issue before submitting a contribution.
 
 ## Following the Go convention
 
 Please follow the Go convention like [Effective Go](https://golang.org/doc/effective_go.html).
-For example, formatting by `go fmt` and `golangci-lint` is required.
+
+Format your code using `gofmt` and ensure it passes `golangci-lint`.
 
 ## Conventions for commit messages
 
