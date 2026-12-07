@@ -6,7 +6,9 @@ linters:
   enable:
     - asasalint
     - asciicheck
+    - bidichk
     - copyloopvar
+    - durationcheck
     - embeddedstructfieldcheck
     - errcheck
     - errname
@@ -54,6 +56,7 @@ linters:
         - preferFprint
         - preferStringWriter
         - preferWriteByte
+        - rangeExprCopy
         - redundantSprint
         - sprintfQuotedString
         - stringXbytes
