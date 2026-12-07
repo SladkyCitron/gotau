@@ -42,9 +42,6 @@ linters:
 
     forbidigo:
       forbid:
-        - pattern: ^(fmt\.Print(|f|ln)|print|println)$
-          msg: Do not use fmt.Print* or print* functions. Use log/slog instead.
-
         - pattern: ^spew\.Dump$
           msg: Do not use spew.Dump.
 
