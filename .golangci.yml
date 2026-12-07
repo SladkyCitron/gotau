@@ -1,33 +1,74 @@
 version: "2"
 
 linters:
+  default: none
+
+  enable:
+    - asasalint
+    - asciicheck
+    - copyloopvar
+    - embeddedstructfieldcheck
+    - errcheck
+    - errname
+    - errorlint
+    - exptostd
+    - forbidigo
+    - gocheckcompilerdirectives
+    - gocritic
+    - godot
+    - gomodguard_v2
+    - gosec
+    - govet
+    - ineffassign
+    - loggercheck
+    - makezero
+    - perfsprint
+    - sloglint
+    - staticcheck
+    - testpackage
+    - unused
+
   settings:
     govet:
       disable:
-        - composites
-    
+        - composites # Too many false positives in the codebase
+
     errcheck:
       exclude-functions:
-        - (*os.File).Close
-        - (io/fs.File).Close
         - io.Copy(*bytes.Buffer)
-        - io.Copy(os.Stdout)
-        - io.Copy(os.Stderr)
         - (*bytes.Buffer).Write
         - (*bytes.Buffer).WriteByte
         - (*bytes.Buffer).WriteString
-    
-    misspell:
-      locale: US
-      ignore-rules:
-        - oto
-        - voicebank
-        - gotau
-        - vcv
-        - cv
-        - utau
-        - vocaloid
-        - kasane
-        - teto
-        - hatsune
-        - miku
+
+    forbidigo:
+      forbid:
+        - pattern: ^(fmt\.Print(|f|ln)|print|println)$
+          msg: Do not use fmt.Print* or print* functions. Use log/slog instead.
+
+        - pattern: ^spew\.Dump$
+          msg: Do not use spew.Dump.
+
+    godot:
+      scope: toplevel
+
+    gomodguard_v2:
+      blocked:
+        - module: github\.com/(faiface|gopxl)/beep.*
+          match-type: regex
+          reason: "Beep is not allowed by project architecture. Use Resona instead."
+
+        - module: github\.com/go-audio/.*
+          match-type: regex
+          reason: "Go-audio is no longer maintained. Use Resona instead."
+
+    loggercheck:
+      kitlog: false
+      klog: false
+      logr: false
+      slog: true
+      zap: false
+      require-string-key: true
+      no-printf-like: true
+
+    perfsprint:
+      concat-loop: true
