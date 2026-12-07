@@ -48,7 +48,6 @@ func main() {
 		panic(err)
 	}
 
-	// #nosec G306 -- generated Go source must remain readable by the build.
 	if err := os.WriteFile("vowel_table.go", formatted, 0644); err != nil {
 		panic(err)
 	}

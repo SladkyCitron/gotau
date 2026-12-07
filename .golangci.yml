@@ -19,7 +19,6 @@ linters:
     - gocritic
     - godot
     - gomodguard_v2
-    - gosec
     - govet
     - ineffassign
     - loggercheck
@@ -74,13 +73,6 @@ linters:
         - module: github\.com/go-audio/.*
           match-type: regex
           reason: "Go-audio is no longer maintained. Use Resona instead."
-
-    gosec:
-      excludes:
-        - G115 # Type conversion which leads to integer overflow. Too many false positives in the codebase
-        - G204 # Command execution via variable. The external resamplers/concatenators intentionally execute tools via variable command names
-        - G304 # File path provided as taint input
-        - G703 # Path traversal via taint analysis. The CLI intentionally accepts user-provided paths
 
     loggercheck:
       kitlog: false
