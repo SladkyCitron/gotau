@@ -74,6 +74,7 @@ linters:
 
     gosec:
       excludes:
+        - G115 # Type conversion which leads to integer overflow. Too many false positives in the codebase
         - G204 # Command execution via variable. The external resamplers/concatenators intentionally execute tools via variable command names
         - G304 # File path provided as taint input
         - G703 # Path traversal via taint analysis. The CLI intentionally accepts user-provided paths
