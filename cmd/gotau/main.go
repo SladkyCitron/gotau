@@ -120,28 +120,4 @@ func main() {
 	}
 
 	fmt.Printf("Done!\nTook %s\n", time.Since(before).String())
-
-	// not getting rid of this, I'm very proud of this one :)
-	/*
-		// render image
-		if vb.CharacterInfo.Image.Image != nil {
-			fmt.Println()
-			width := vb.CharacterInfo.Image.Image.Bounds().Dx()
-			height := vb.CharacterInfo.Image.Image.Bounds().Dy()
-			img := vb.CharacterInfo.Image.Image
-			buf := make([]byte, 0, height*(width+1))
-			for y := 0; y < height; y++ {
-				for x := 0; x < width; x++ {
-					r, g, b, _ := img.At(x, y).RGBA()
-					buf = append(buf, fmt.Appendf(nil, "\033[48;2;%d;%d;%dm \033[0m", uint8(r>>8), uint8(g>>8), uint8(b>>8))...)
-				}
-				buf = append(buf, '\n')
-			}
-			_, err := os.Stdout.Write(buf)
-			if err != nil {
-				panic(err)
-			}
-			fmt.Println()
-		}
-	*/
 }
