@@ -45,6 +45,23 @@ linters:
         - pattern: ^spew\.Dump$
           msg: Do not use spew.Dump.
 
+    gocritic:
+      enabled-checks:
+        - equalFold
+        - indexAlloc
+        - preferDecodeRune
+        - preferFilepathJoin
+        - preferFprint
+        - preferStringWriter
+        - preferWriteByte
+        - redundantSprint
+        - sprintfQuotedString
+        - stringXbytes
+        - zeroByteRepeat
+
+      disabled-checks:
+        - commentFormatting # Too many false positives in the codebase
+
     gomodguard_v2:
       blocked:
         - module: github\.com/(faiface|gopxl)/beep.*
