@@ -1,7 +1,7 @@
 package ust_test
 
 import (
-	"fmt"
+	"errors"
 	"testing"
 
 	"github.com/SladkyCitron/gotau/sequence/ust"
@@ -17,7 +17,8 @@ func TestParseVersion(t *testing.T) {
 	}{
 		{name: "Version1_2", s: "UST Version1.2", expectedVer: ust.Version1_2, expectedError: nil},
 		{name: "Version2_0", s: "UST Version2.0", expectedVer: ust.Version2_0, expectedError: nil},
-		{name: "Invalid", s: "UST Version3.9", expectedVer: 0, expectedError: fmt.Errorf("invalid version string: UST Version3.9")},
+		{name: "Invalid9_9", s: "UST Version9.9", expectedVer: 0, expectedError: errors.New("invalid version string: UST Version9.9")},
+		{name: "InvalidX_Y", s: "UST VersionX_Y", expectedVer: 0, expectedError: errors.New("invalid version string: UST VersionX_Y")},
 	}
 
 	for _, test := range tests {
