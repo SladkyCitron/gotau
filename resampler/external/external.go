@@ -273,11 +273,12 @@ func (r *Resampler) createTempAnalysis(analysis io.Reader, wavPath string) (newP
 	if err != nil {
 		return "", err
 	}
-	defer func() {
-		if err := f.Close(); err != nil {
-			retErr = errors.Join(retErr, fmt.Errorf("failed to close temporary analysis file: %w", err))
-		}
-	}()
+defer func() {
+	if err := f.Close(); err != nil {
+		_ = os.Remove(newPath)
+		retErr = errors.Join(retErr, fmt.Errorf("failed to close temporary analysis file: %w", err))
+	}
+}()
 
 	if _, err := io.Copy(f, analysis); err != nil {
 		return "", err
