@@ -231,11 +231,12 @@ func (r *Resampler) createTempWav(in aio.SampleReader, cfg resampler.ResampleCon
 	if err != nil {
 		return "", err
 	}
-	defer func() {
-		if err := f.Close(); err != nil {
-			retErr = errors.Join(retErr, fmt.Errorf("failed to close temporary wav: %w", err))
-		}
-	}()
+defer func() {
+	if err := f.Close(); err != nil {
+		_ = os.Remove(path)
+		retErr = errors.Join(retErr, fmt.Errorf("failed to close temporary wav: %w", err))
+	}
+}()
 
 	var wavFormat uint16
 	switch r.sampleFmt.Encoding {
