@@ -48,9 +48,6 @@ linters:
         - pattern: ^spew\.Dump$
           msg: Do not use spew.Dump.
 
-    godot:
-      scope: toplevel
-
     gomodguard_v2:
       blocked:
         - module: github\.com/(faiface|gopxl)/beep.*
