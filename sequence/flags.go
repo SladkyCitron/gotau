@@ -132,10 +132,11 @@ func ParseFlags(s string) (Flags, error) {
 		if i == len(s) {
 			break
 		}
-		if r == '-' || r == '+' || unicode.IsDigit(r) {
+		switch {
+		case r == '-' || r == '+' || unicode.IsDigit(r):
 			_, _ = valueBuf.WriteRune(r)
 			wasDigit = true
-		} else if unicode.IsLetter(r) {
+		case unicode.IsLetter(r):
 			if keyBuf.Len() == 0 && isOptionFlag(r) {
 				flags[string(r)] = OptionFlagValue
 				i += size
@@ -143,7 +144,7 @@ func ParseFlags(s string) (Flags, error) {
 			}
 			_, _ = keyBuf.WriteRune(r)
 			wasDigit = false
-		} else {
+		default:
 			return nil, fmt.Errorf("sequence ParseFlags: invalid character in flags: %q", r)
 		}
 		i += size
