@@ -55,6 +55,12 @@ linters:
           match-type: regex
           reason: "Go-audio is no longer maintained. Use Resona instead."
 
+    gosec:
+      excludes:
+        - G204 # Command execution via variable. The external resamplers/concatenators intentionally execute tools via variable command names
+        - G304 # File path provided as taint input
+        - G703 # Path traversal via taint analysis. The CLI intentionally accepts user-provided paths
+
     loggercheck:
       kitlog: false
       klog: false
