@@ -205,6 +205,9 @@ func (c *Concatenator) createTempWav(tail []float32, note []float32, cfg concat.
 	defer func() {
 		if err := tailFile.Close(); err != nil {
 			retErr = errors.Join(retErr, fmt.Errorf("failed to close temporary tail wav: %w", err))
+			if removeErr := os.Remove(tailPath); removeErr != nil && !errors.Is(removeErr, os.ErrNotExist) {
+				retErr = errors.Join(retErr, fmt.Errorf("failed to remove temporary tail wav: %w", removeErr))
+			}
 		}
 	}()
 	tailEnc, err := wav.NewEncoder(tailFile, cfg.AudioFormat, c.sampleFmt, wavFormat)
