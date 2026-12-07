@@ -10,6 +10,7 @@ import (
 // an atomic rename on [File.Close].
 type File struct {
 	*os.File
+
 	path string
 	dir  string
 	done bool

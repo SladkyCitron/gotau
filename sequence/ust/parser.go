@@ -2,6 +2,7 @@ package ust
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"math"
 	"regexp"
@@ -46,7 +47,7 @@ func parseFiniteFloat(value string) (float64, error) {
 	}
 
 	if math.IsNaN(v) || math.IsInf(v, 0) {
-		return 0, fmt.Errorf("value must be finite")
+		return 0, errors.New("value must be finite")
 	}
 
 	return v, nil

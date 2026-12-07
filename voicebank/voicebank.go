@@ -67,12 +67,16 @@ type CharacterImage struct {
 // either in the program's package or somewhere in the import section.
 //
 // Returns an error if the file cannot be opened or decoded with the available decoders.
-func (i *CharacterImage) Decode(fsys fs.FS) error {
+func (i *CharacterImage) Decode(fsys fs.FS) (retErr error) {
 	f, err := fsys.Open(i.Path)
 	if err != nil {
 		return err
 	}
-	defer f.Close()
+	defer func() {
+		if err := f.Close(); err != nil {
+			retErr = errors.Join(retErr, fmt.Errorf("failed to close character image: %w", err))
+		}
+	}()
 
 	img, format, err := image.Decode(f)
 	if err != nil {
@@ -114,12 +118,16 @@ type CharacterSample struct {
 // Returns an error if the file cannot be opened or decoded with the available codecs.
 //
 // [Resona]: https://github.com/SladkyCitron/resona
-func (s *CharacterSample) Decode(fsys fs.FS) error {
+func (s *CharacterSample) Decode(fsys fs.FS) (retErr error) {
 	f, err := fsys.Open(s.Path)
 	if err != nil {
 		return err
 	}
-	defer f.Close()
+	defer func() {
+		if err := f.Close(); err != nil {
+			retErr = errors.Join(retErr, fmt.Errorf("failed to close character sample: %w", err))
+		}
+	}()
 
 	dec, format, err := codec.Decode(f)
 	if err != nil {
@@ -348,19 +356,23 @@ func parseInstallInfo(fsys fs.FS, enc encoding.Encoding) (*InstallInfo, error) {
 	}, nil
 }
 
-func parseCharacterInfo(fsys fs.FS, cfg *voicebankConfig) (*CharacterInfo, error) {
+func parseCharacterInfo(fsys fs.FS, cfg *voicebankConfig) (info *CharacterInfo, retErr error) {
 	f, err := fsys.Open("character.txt")
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
+	defer func() {
+		if err := f.Close(); err != nil {
+			retErr = errors.Join(retErr, fmt.Errorf("failed to close character.txt: %w", err))
+		}
+	}()
 
 	// we can't use ini package here because character.txt can contain
 	// arbitrary and malformed lines which ini would reject
 
 	scan := bufio.NewScanner(transform.NewReader(f, cfg.fileEncoding.NewDecoder()))
 
-	info := &CharacterInfo{}
+	info = &CharacterInfo{}
 
 	for scan.Scan() {
 		// valid values: name, author, web, image, sample

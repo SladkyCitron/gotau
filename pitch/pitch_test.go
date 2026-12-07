@@ -1,7 +1,6 @@
 package pitch_test
 
 import (
-	"math/rand/v2"
 	"testing"
 
 	"github.com/SladkyCitron/gotau/pitch"
@@ -145,7 +144,7 @@ func TestEncodeResamplerPitchBendString(t *testing.T) {
 func BenchmarkEncodeResamplerPitchBendString(b *testing.B) {
 	data := make([]float64, 1000)
 	for i := range data {
-		data[i] = rand.Float64()*4096 - 2048
+		data[i] = float64((i*7919)%4096) - 2048
 	}
 	b.ResetTimer()
 	for b.Loop() {

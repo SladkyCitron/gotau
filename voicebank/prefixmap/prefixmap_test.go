@@ -103,9 +103,7 @@ func TestRoundTrip(t *testing.T) {
 
 	var buf bytes.Buffer
 	err = pm.Encode(&buf,
-		prefixmap.WithSort(func(a, b midi.Note) int {
-			return cmp.Compare(a, b)
-		}),
+		prefixmap.WithSort(cmp.Compare[midi.Note]),
 		prefixmap.WithNoteFormat('s'),
 	)
 	if err != nil {

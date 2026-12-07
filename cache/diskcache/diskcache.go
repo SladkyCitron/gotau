@@ -78,7 +78,7 @@ func (c *Cache) Create(ctx context.Context, key cache.KeyFunc) (cache.BlobWriter
 	hash := c.hash(key)
 	path := c.pathForHash(hash)
 
-	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), 0750); err != nil {
 		return nil, fmt.Errorf("diskcache: failed to create cache directory: %w", err)
 	}
 

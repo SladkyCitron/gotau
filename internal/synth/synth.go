@@ -3,6 +3,7 @@ package synth
 import (
 	"context"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -270,7 +271,7 @@ func (s *Synth) renderNotes(note sequence.Note, prev *sequence.Note, next *seque
 	return nil
 }
 
-func (s *Synth) renderSingleNote(note sequence.Note, otoEntry otoini.Entry, preutterMs, overlapMs, nextPreutterMs, nextOverlap float64, prev, next *sequence.Note, pitchNotes []sequence.Note, pitchNoteIndex int) error {
+func (s *Synth) renderSingleNote(note sequence.Note, otoEntry otoini.Entry, preutterMs, overlapMs, nextPreutterMs, nextOverlap float64, prev, next *sequence.Note, pitchNotes []sequence.Note, pitchNoteIndex int) (retErr error) {
 	preutterSec := preutterMs / 1000
 
 	startSec := s.sched.ticksToSeconds(note.Position) - preutterSec
@@ -321,7 +322,11 @@ func (s *Synth) renderSingleNote(note sequence.Note, otoEntry otoini.Entry, preu
 		if err != nil {
 			return err
 		}
-		defer f.Close()
+		defer func() {
+			if err := f.Close(); err != nil {
+				retErr = errors.Join(retErr, fmt.Errorf("failed to close voicebank audio file: %w", err))
+			}
+		}()
 
 		deco, _, err := codec.Decode(f)
 		if err != nil {

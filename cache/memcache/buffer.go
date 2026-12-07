@@ -52,7 +52,7 @@ func (x *Buffer) Seek(offset int64, whence int) (int64, error) {
 	case io.SeekStart:
 		x.p = int(offset)
 	case io.SeekCurrent:
-		x.p = x.p + int(offset)
+		x.p += int(offset)
 	case io.SeekEnd:
 		x.p = x.n + int(offset)
 	default:

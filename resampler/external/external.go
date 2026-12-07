@@ -4,6 +4,7 @@ package external
 import (
 	"bytes"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -205,7 +206,7 @@ func (r *Resampler) runCmd(input, output string, cfg resampler.ResampleConfig) e
 	return nil
 }
 
-func (r *Resampler) createTempWav(in aio.SampleReader, cfg resampler.ResampleConfig) (string, error) {
+func (r *Resampler) createTempWav(in aio.SampleReader, cfg resampler.ResampleConfig) (path string, retErr error) {
 	// create filename
 	h := xxh3.New()
 	_, _ = h.WriteString(r.cmdName)
@@ -224,13 +225,18 @@ func (r *Resampler) createTempWav(in aio.SampleReader, cfg resampler.ResampleCon
 	_ = binary.Write(h, binary.LittleEndian, cfg.Tempo)
 	_ = binary.Write(h, binary.LittleEndian, uint64(len(cfg.PitchBend)))
 	_ = binary.Write(h, binary.LittleEndian, cfg.PitchBend)
-	path := filepath.Join(os.TempDir(), fmt.Sprintf("gotau-externalresampler-%016x.wav", h.Sum64()))
+	path = filepath.Join(os.TempDir(), fmt.Sprintf("gotau-externalresampler-%016x.wav", h.Sum64()))
 
 	f, err := os.Create(path)
 	if err != nil {
 		return "", err
 	}
-	defer f.Close()
+defer func() {
+	if err := f.Close(); err != nil {
+		_ = os.Remove(path)
+		retErr = errors.Join(retErr, fmt.Errorf("failed to close temporary wav: %w", err))
+	}
+}()
 
 	var wavFormat uint16
 	switch r.sampleFmt.Encoding {
@@ -257,17 +263,22 @@ func (r *Resampler) createTempWav(in aio.SampleReader, cfg resampler.ResampleCon
 	return path, nil
 }
 
-func (r *Resampler) createTempAnalysis(analysis io.Reader, wavPath string) (string, error) {
+func (r *Resampler) createTempAnalysis(analysis io.Reader, wavPath string) (newPath string, retErr error) {
 	// most resamplers accept e.g. something_wav.frq
 	ext := filepath.Ext(wavPath)
 	extless := wavPath[:len(wavPath)-len(ext)]
-	newPath := extless + strings.ReplaceAll(ext, ".", "_") + r.analysisExt
+	newPath = extless + strings.ReplaceAll(ext, ".", "_") + r.analysisExt
 
 	f, err := os.Create(newPath)
 	if err != nil {
 		return "", err
 	}
-	defer f.Close()
+defer func() {
+	if err := f.Close(); err != nil {
+		_ = os.Remove(newPath)
+		retErr = errors.Join(retErr, fmt.Errorf("failed to close temporary analysis file: %w", err))
+	}
+}()
 
 	if _, err := io.Copy(f, analysis); err != nil {
 		return "", err
