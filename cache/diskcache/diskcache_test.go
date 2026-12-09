@@ -3,6 +3,8 @@ package diskcache_test
 import (
 	"context"
 	"io"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/SladkyCitron/gotau/cache"
@@ -97,4 +99,14 @@ func TestCreateCanceledContext(t *testing.T) {
 
 	require.Nil(t, writer)
 	require.ErrorIs(t, err, context.Canceled)
+}
+
+func TestDir(t *testing.T) {
+	cacheDir, err := os.UserCacheDir()
+	require.NoError(t, err)
+
+	want := filepath.Join(cacheDir, t.Name())
+	got, err := diskcache.Dir(t.Name())
+	require.NoError(t, err)
+	assert.Equal(t, want, got)
 }
