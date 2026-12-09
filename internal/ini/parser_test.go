@@ -204,6 +204,71 @@ func TestParseErrors(t *testing.T) {
 	}
 }
 
+func TestDocument_HasSection(t *testing.T) {
+	doc := &ini.Document{Sections: []ini.Section{
+		{Name: "section1"},
+		{Name: "section2"},
+	},
+	}
+
+	assert.True(t, doc.HasSection("section1"))
+	assert.True(t, doc.HasSection("section2"))
+	assert.False(t, doc.HasSection("nonexistent"))
+}
+
+func TestDocument_GetSection(t *testing.T) {
+	doc := &ini.Document{Sections: []ini.Section{
+		{Name: "section1"},
+		{Name: "section2"},
+	},
+	}
+
+	assert.NotNil(t, doc.GetSection("section1"))
+	assert.NotNil(t, doc.GetSection("section2"))
+	assert.Nil(t, doc.GetSection("nonexistent"))
+}
+
+func TestDocument_GetDefaultSection(t *testing.T) {
+	doc := &ini.Document{Sections: []ini.Section{
+		{Name: ""},
+		{Name: "section1"},
+	},
+	}
+
+	defaultSection := doc.GetDefaultSection()
+	assert.NotNil(t, defaultSection)
+	assert.Equal(t, "", defaultSection.Name)
+}
+
+func TestSection_Get(t *testing.T) {
+	section := &ini.Section{Name: "section1", Entries: []ini.Entry{
+		{Key: "key1", Value: "value1"},
+		{Key: "key2", Value: "value2"},
+	}}
+
+	entry := section.Get("key1")
+	assert.NotNil(t, entry)
+	assert.Equal(t, "value1", entry.Value)
+
+	entry = section.Get("key2")
+	assert.NotNil(t, entry)
+	assert.Equal(t, "value2", entry.Value)
+
+	entry = section.Get("nonexistent")
+	assert.Nil(t, entry)
+}
+
+func TestSection_Has(t *testing.T) {
+	section := &ini.Section{Name: "section1", Entries: []ini.Entry{
+		{Key: "key1", Value: "value1"},
+		{Key: "key2", Value: "value2"},
+	}}
+
+	assert.True(t, section.Has("key1"))
+	assert.True(t, section.Has("key2"))
+	assert.False(t, section.Has("nonexistent"))
+}
+
 func FuzzParse(f *testing.F) {
 	for _, seed := range []string{
 		"",
