@@ -4,6 +4,7 @@ import (
 	"math"
 	"testing"
 
+	"github.com/SladkyCitron/gotau/umath/internal/ease"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -12,11 +13,11 @@ func TestEasingBoundaries(t *testing.T) {
 		name string
 		fn   func(float64, float64, float64, float64) float64
 	}{
-		{"Linear", Linear},
-		{"SineIn", SineIn},
-		{"SineOut", SineOut},
-		{"SineInOut", SineInOut},
-		{"SineOutIn", SineOutIn},
+		{"Linear", ease.Linear},
+		{"SineIn", ease.SineIn},
+		{"SineOut", ease.SineOut},
+		{"SineInOut", ease.SineInOut},
+		{"SineOutIn", ease.SineOutIn},
 	}
 
 	b, c, d := 10.0, 100.0, 2.0
@@ -35,11 +36,11 @@ func TestEasingMidpoints(t *testing.T) {
 		fn   func(float64, float64, float64, float64) float64
 		want float64
 	}{
-		{"Linear", Linear, 60},
-		{"SineIn", SineIn, 10 + 100*(1-math.Sqrt2/2)},
-		{"SineOut", SineOut, 10 + 100*math.Sqrt2/2},
-		{"SineInOut", SineInOut, 60},
-		{"SineOutIn", SineOutIn, 60},
+		{"Linear", ease.Linear, 60},
+		{"SineIn", ease.SineIn, 10 + 100*(1-math.Sqrt2/2)},
+		{"SineOut", ease.SineOut, 10 + 100*math.Sqrt2/2},
+		{"SineInOut", ease.SineInOut, 60},
+		{"SineOutIn", ease.SineOutIn, 60},
 	}
 
 	b, c, d := 10.0, 100.0, 2.0
@@ -55,9 +56,9 @@ func TestEasingMidpoints(t *testing.T) {
 func TestSineOutInTransition(t *testing.T) {
 	b, c, d := 10.0, 100.0, 2.0
 
-	before := SineOutIn(d/2-1e-6, b, c, d)
-	at := SineOutIn(d/2, b, c, d)
-	after := SineOutIn(d/2+1e-6, b, c, d)
+	before := ease.SineOutIn(d/2-1e-6, b, c, d)
+	at := ease.SineOutIn(d/2, b, c, d)
+	after := ease.SineOutIn(d/2+1e-6, b, c, d)
 
 	assert.InDelta(t, 60, at, 1e-9)
 	assert.InDelta(t, at, before, 1e-3)
