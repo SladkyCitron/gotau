@@ -1,4 +1,4 @@
-package ease
+package ease_test
 
 import (
 	"math"
