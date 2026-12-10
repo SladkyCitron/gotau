@@ -131,7 +131,6 @@ func TestResampler_ResampleReportsCommandFailure(t *testing.T) {
 	assert.Nil(t, out)
 	assert.ErrorContains(t, err, "external: failed to run resampler command")
 	args := readCapturedArgs(t, capture)
-	require.NoError(t, os.Remove(args[0]))
 	assertFileRemoved(t, args[0])
 }
 
