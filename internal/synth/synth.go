@@ -24,8 +24,6 @@ import (
 	"github.com/SladkyCitron/resona/afmt"
 	"github.com/SladkyCitron/resona/aio"
 	"github.com/SladkyCitron/resona/codec"
-	_ "github.com/SladkyCitron/resona/codec/au"
-	_ "github.com/SladkyCitron/resona/codec/qoa"
 	"github.com/SladkyCitron/resona/codec/wav"
 	"github.com/SladkyCitron/resona/freq"
 )
