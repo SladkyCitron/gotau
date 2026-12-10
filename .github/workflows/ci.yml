@@ -37,7 +37,7 @@ jobs:
           go mod tidy
           git diff --exit-code -- go.mod go.sum
 
-      - name: Prepare lint report
+      - name: Prepare lint results directory
         run: mkdir -p lint-results
 
       - name: Run golangci-lint
