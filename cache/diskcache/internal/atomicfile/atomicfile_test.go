@@ -217,3 +217,19 @@ func TestAbortAfterClose(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "committed", string(got))
 }
+
+func TestAbortAfterTemporaryFileRemoved(t *testing.T) {
+	path := getTestPath(t)
+
+	f, err := atomicfile.Create(path, 0640)
+	require.NoError(t, err)
+
+	err = os.Remove(f.Name())
+	if err != nil {
+		require.NoError(t, f.Abort())
+		t.Skipf("platform does not allow removing an open file: %v", err)
+	}
+
+	err = f.Abort()
+	require.ErrorIs(t, err, os.ErrNotExist)
+}

@@ -53,6 +53,19 @@ func TestOpenMissingKey(t *testing.T) {
 	require.ErrorIs(t, err, cache.ErrNotFound)
 }
 
+func TestOpenPathIsNotDirectory(t *testing.T) {
+	basePath := filepath.Join(t.TempDir(), "not-a-directory")
+	require.NoError(t, os.WriteFile(basePath, nil, 0600))
+	c := diskcache.New(basePath, ".cache")
+
+	reader, err := c.Open(context.Background(), testKey("key"))
+
+	require.Nil(t, reader)
+	require.Error(t, err)
+	require.NotErrorIs(t, err, cache.ErrNotFound)
+	assert.ErrorContains(t, err, "diskcache: failed to open cached file")
+}
+
 func TestCreatePersistsAndOverwritesValues(t *testing.T) {
 	path := t.TempDir()
 	key := testKey("key")
@@ -67,6 +80,18 @@ func TestCreatePersistsAndOverwritesValues(t *testing.T) {
 
 	writeCache(t, c, key, "replacement")
 	assert.Equal(t, "replacement", readCache(t, c, key))
+}
+
+func TestCreatePathIsNotDirectory(t *testing.T) {
+	basePath := filepath.Join(t.TempDir(), "not-a-directory")
+	require.NoError(t, os.WriteFile(basePath, nil, 0600))
+	c := diskcache.New(basePath, "")
+
+	writer, err := c.Create(context.Background(), testKey("key"))
+
+	require.Nil(t, writer)
+	require.Error(t, err)
+	assert.ErrorContains(t, err, "diskcache: failed to create cache directory")
 }
 
 func TestCreateKeepsKeysSeparate(t *testing.T) {
