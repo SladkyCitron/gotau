@@ -46,7 +46,7 @@ jobs:
           args: --output.json.path=lint-results/golangci-lint.json
 
       - name: Publish lint summary
-        if: always()
+        if: always() && hashFiles('lint-results/golangci-lint.json') != ''
         run: python3 scripts/publish_lint_summary.py
 
   security:
