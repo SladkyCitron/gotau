@@ -41,10 +41,15 @@ func parseInstallInfo(fsys fs.FS, enc encoding.Encoding) (*InstallInfo, error) {
 		return nil, fmt.Errorf("failed to parse install.txt: %w", err)
 	}
 
+description := ""
+	if entry := iniDoc.GetDefaultSection().Get("description"); entry != nil {
+		description = entry.Value
+	}
+
 	return &InstallInfo{
 		Type:        iniDoc.GetDefaultSection().Get("type").Value,
 		Folder:      iniDoc.GetDefaultSection().Get("folder").Value,
 		ContentsDir: iniDoc.GetDefaultSection().Get("contentsdir").Value,
-		Description: iniDoc.GetDefaultSection().Get("description").Value,
-	}, nil
+		Description: description,
+	}
 }
