@@ -137,6 +137,30 @@ func TestParse(t *testing.T) {
 	}
 }
 
+func TestParseDefaultOptions(t *testing.T) {
+	got, err := ini.Parse([]byte("; comment\nkey=value"))
+	assert.NoError(t, err)
+	assert.Equal(t, []ini.Entry{{Key: "key", Value: "value"}}, got.GetDefaultSection().Entries)
+}
+
+func TestParsePreserveValueWhitespace(t *testing.T) {
+	got, err := ini.Parse([]byte("key =  value  \nquoted = \"  text  \""), ini.ParseOptions{
+		PreserveValueWhitespace: true,
+	})
+
+	assert.NoError(t, err)
+	assert.Equal(t, []ini.Entry{
+		{Key: "key", Value: "  value"},
+		{Key: "quoted", Value: "  text  "},
+	}, got.GetDefaultSection().Entries)
+}
+
+func TestParsePanicsWithMultipleOptions(t *testing.T) {
+	assert.PanicsWithValue(t, "ini.Parse: only one ParseOptions argument is allowed", func() {
+		_, _ = ini.Parse(nil, ini.ParseOptions{}, ini.ParseOptions{})
+	})
+}
+
 func TestParseErrors(t *testing.T) {
 	tests := []struct {
 		name string
