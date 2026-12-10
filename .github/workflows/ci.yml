@@ -37,7 +37,7 @@ jobs:
           go mod tidy
           git diff --exit-code -- go.mod go.sum
 
-      - name: Prepare lint report
+      - name: Prepare lint results directory
         run: mkdir -p lint-results
 
       - name: Run golangci-lint
@@ -47,52 +47,7 @@ jobs:
 
       - name: Publish lint summary
         if: always()
-        run: |
-          python3 - <<'PY'
-          import json
-          import os
-          from pathlib import Path
-
-          summary = Path(os.environ["GITHUB_STEP_SUMMARY"])
-          report = Path("lint-results/golangci-lint.json")
-          lines = []
-
-          if not report.is_file():
-              lines.append("## Lint report was not generated.")
-          else:
-              issues = json.loads(report.read_text()).get("Issues") or []
-              if not issues:
-                  lines.append("## No issues.")
-              else:
-                  count = len(issues)
-                  noun = "issue" if count == 1 else "issues"
-                  lines.extend((f"## {count} {noun}.", "", "| Location | Linter | Issue |", "| --- | --- | --- |"))
-
-                  def markdown(value):
-                      return str(value).replace("|", r"\|").replace("\r", " ").replace("\n", " ")
-
-                  issues.sort(key=lambda issue: (
-                      issue.get("Pos", {}).get("Filename", ""),
-                      issue.get("Pos", {}).get("Line", 0),
-                      issue.get("Pos", {}).get("Column", 0),
-                      issue.get("FromLinter", ""),
-                      issue.get("Text", ""),
-                  ))
-                  for issue in issues[:25]:
-                      pos = issue.get("Pos") or {}
-                      location = f'{pos.get("Filename", "")}:{pos.get("Line", 0)}'
-                      linter = issue.get("FromLinter", "")
-                      text = issue.get("Text", "")
-                      if len(text) > 300:
-                          text = text[:297] + "..."
-                      lines.append(f"| `{markdown(location)}` | `{markdown(linter)}` | {markdown(text)} |")
-
-                  if len(issues) > 25:
-                      lines.extend(("", f"_Showing only 25 of {len(issues)} issues._"))
-
-          with summary.open("a") as output:
-              output.write("\n".join(lines) + "\n")
-          PY
+        run: python3 scripts/publish_lint_summary.py
 
   security:
     name: Security
