@@ -58,15 +58,15 @@ jobs:
           lines = []
 
           if not report.is_file():
-              lines.append("# Lint report was not generated.")
+              lines.append("## Lint report was not generated.")
           else:
               issues = json.loads(report.read_text()).get("Issues") or []
               if not issues:
-                  lines.append("# No issues.")
+                  lines.append("## No issues.")
               else:
                   count = len(issues)
                   noun = "issue" if count == 1 else "issues"
-                  lines.extend((f"# {count} {noun}.", "", "| Location | Linter | Issue |", "| --- | --- | --- |"))
+                  lines.extend((f"## {count} {noun}.", "", "| Location | Linter | Issue |", "| --- | --- | --- |"))
 
                   def markdown(value):
                       return str(value).replace("|", r"\|").replace("\r", " ").replace("\n", " ")
