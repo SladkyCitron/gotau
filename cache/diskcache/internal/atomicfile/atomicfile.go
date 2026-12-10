@@ -24,7 +24,7 @@ func Create(path string, mode os.FileMode) (*File, error) {
 		return nil, err
 	}
 	if err := f.Chmod(mode); err != nil {
-		// clean up
+		// Clean up
 		_ = f.Close()
 		_ = os.Remove(f.Name())
 		return nil, err
@@ -50,11 +50,6 @@ func (f *File) Close() error {
 		_ = os.Remove(f.Name())
 		return err
 	}
-	/*
-		if err := syncDir(f.dir); err != nil {
-			return fmt.Errorf("failed to sync directory: %w", err)
-		}
-	*/
 	f.done = true
 	return nil
 }
@@ -74,14 +69,3 @@ func (f *File) Abort() error {
 	f.done = true
 	return nil
 }
-
-/*
-func syncDir(dir string) error {
-	d, err := os.Open(dir)
-	if err != nil {
-		return err
-	}
-	defer d.Close()
-	return d.Sync()
-}
-*/

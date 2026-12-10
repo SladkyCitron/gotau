@@ -56,6 +56,9 @@ func (r *Resampler) Resample(in aio.SampleReader, cfg resampler.ResampleConfig) 
 	output := input[:len(input)-len(filepath.Ext(input))] + "-out.wav"
 
 	if err := r.runCmd(input, output, cfg); err != nil {
+		if removeErr := os.Remove(input); removeErr != nil && !errors.Is(removeErr, os.ErrNotExist) {
+			return nil, errors.Join(err, fmt.Errorf("external: failed to remove temporary wav file: %w", removeErr))
+		}
 		return nil, err
 	}
 

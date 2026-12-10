@@ -20,14 +20,14 @@ ka.wav=か,50,100,-300,90,30
 empty_values.wav=a,,,,,
 `)
 	want := otoini.Oto{
-		{"a.wav", "", "a", 0, 120, -39, 80, 20},
-		{"shi.wav", "", "し", 10, 90, -200, 70, 25},
-		{"ka.wav", "", "か", 50, 100, -300, 90, 30},
-		{"あ.wav", "", "あ", 39, 110, -250, 85, 40},
-		{"empty_values.wav", "", "a", 0, 0, 0, 0, 0},
+		{"a.wav", "subdir", "a", 0, 120, -39, 80, 20},
+		{"shi.wav", "subdir", "し", 10, 90, -200, 70, 25},
+		{"ka.wav", "subdir", "か", 50, 100, -300, 90, 30},
+		{"あ.wav", "subdir", "あ", 39, 110, -250, 85, 40},
+		{"empty_values.wav", "subdir", "a", 0, 0, 0, 0, 0},
 	}
 
-	oto, err := otoini.Parse(src, otoini.WithComment(';'))
+	oto, err := otoini.Parse(src, otoini.WithComment(';'), otoini.WithDirectory("subdir"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,6 +126,24 @@ ka.wav=か,50.000,100.000,-300.000,90.000,30.000
 	}
 
 	assert.Equal(t, want, buf.Bytes())
+}
+
+func TestOto_FilePath(t *testing.T) {
+	oto := otoini.Oto{
+		{"shi.wav", "subdir", "し", 10, 90, -200, 70, 25},
+		{"ka.wav", "subdir", "か", 50, 100, -300, 90, 30},
+		{"あ.wav", "subdir", "あ", 39, 110, -250, 85, 40},
+	}
+
+	want := []string{
+		"subdir/shi.wav",
+		"subdir/ka.wav",
+		"subdir/あ.wav",
+	}
+
+	for i, entry := range oto {
+		assert.Equal(t, want[i], entry.FilePath())
+	}
 }
 
 func TestRoundTrip(t *testing.T) {

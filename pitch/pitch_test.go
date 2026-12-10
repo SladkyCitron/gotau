@@ -16,6 +16,49 @@ func TestFormatNote(t *testing.T) {
 	assert.Equal(t, "B3", pitch.FormatNote(59, 'f'))
 }
 
+func TestAppendNote(t *testing.T) {
+	assert.Equal(t, "fooC#4", string(pitch.AppendNote([]byte("foo"), 61, 'x')))
+}
+
+func TestParseNote(t *testing.T) {
+	tests := []struct {
+		name string
+		text string
+		want int
+	}{
+		{name: "natural", text: "C4", want: 60},
+		{name: "case insensitive", text: "c4", want: 60},
+		{name: "sharp", text: "C#4", want: 61},
+		{name: "flat", text: "Db4", want: 61},
+		{name: "D natural", text: "D4", want: 62},
+		{name: "D sharp", text: "D#4", want: 63},
+		{name: "E flat", text: "Eb4", want: 63},
+		{name: "E natural", text: "E4", want: 64},
+		{name: "F natural", text: "F4", want: 65},
+		{name: "F sharp", text: "F#4", want: 66},
+		{name: "G flat", text: "Gb4", want: 66},
+		{name: "G natural", text: "G4", want: 67},
+		{name: "G sharp", text: "G#4", want: 68},
+		{name: "A flat", text: "Ab4", want: 68},
+		{name: "A natural", text: "A4", want: 69},
+		{name: "A sharp", text: "A#4", want: 70},
+		{name: "B flat", text: "Bb4", want: 70},
+		{name: "B natural", text: "B4", want: 71},
+		{name: "German B natural", text: "H4", want: 71},
+		{name: "German B flat", text: "Hb4", want: 70},
+		{name: "lowest MIDI note", text: "C-1", want: 0},
+		{name: "highest MIDI note", text: "G9", want: 127},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := pitch.ParseNote(tt.text)
+			assert.NoError(t, err)
+			assert.Equal(t, tt.want, int(got))
+		})
+	}
+}
+
 func TestParseNoteInvalid(t *testing.T) {
 	tests := []struct {
 		name    string

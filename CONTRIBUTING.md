@@ -19,3 +19,13 @@ Format your code using `gofmt` and ensure it passes `golangci-lint`.
 ## Conventions for commit messages
 
 We use [Conventional Commits](https://www.conventionalcommits.org) for commit messages. Please follow the rules when writing commit messages.
+
+## Conventions for unit tests
+
+The project uses [testify](https://github.com/stretchr/testify) for unit tests.
+
+Unit tests must be located in the same directory as the code they test, using
+the `_test` package suffix and `_test.go` file suffix.
+
+For example, the unit tests for `foo.go` in package `foo` should be placed
+in `foo_test.go` and use the `foo_test` package.
