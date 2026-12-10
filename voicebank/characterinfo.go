@@ -10,8 +10,6 @@ import (
 	"strings"
 
 	"github.com/SladkyCitron/resona/codec"
-	_ "github.com/SladkyCitron/resona/codec/au"
-	_ "github.com/SladkyCitron/resona/codec/qoa"
 	_ "github.com/SladkyCitron/resona/codec/wav"
 	_ "golang.org/x/image/bmp"
 	"golang.org/x/text/transform"
@@ -106,7 +104,7 @@ type CharacterSample struct {
 
 // Decode reads and decodes the sample audio file.
 //
-// By default, Decode supports AU, WAV, and QOA files and uses [Resona]
+// By default, Decode only supports WAV files and uses [Resona]
 // for decoding audio files. Additional audio codecs must
 // be imported separately. For example, to load a MP3 file, it suffices to have
 //
