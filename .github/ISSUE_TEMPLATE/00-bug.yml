@@ -15,7 +15,7 @@ body:
     attributes:
       label: Affected component
       options:
-        - Core (public Go library)
+        - Core (public Go library / synth engine)
         - CLI (planned)
         - GUI (planned)
         - Build / Tooling
