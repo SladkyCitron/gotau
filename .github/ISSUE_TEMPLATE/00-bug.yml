@@ -39,7 +39,7 @@ body:
     attributes:
       label: Go Version
       description: |
-        Please provide the version of Go you are using.
+        Provide the version of Go you are using.
       placeholder: e.g. goX.Y.Z
 
   - type: input
