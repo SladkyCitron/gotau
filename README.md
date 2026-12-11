@@ -19,14 +19,10 @@
 **GoTAU** is a work-in-progress modern UTAU-compatible singing voice synthesizer written in Go.
 It's designed to be fast, modern, modular, and easy to use, while staying backwards compatible with the existing UTAU ecosystem.
 
-Built with ❤️ for the vocal synth community.
-
-## 🚧 Project Status
-
-GoTAU is currently in early development.
-
-Core systems are still being implemented, and many features are incomplete.
-Expect bugs and breaking changes.
+> [!WARNING]
+> **GoTAU is currently in early development.**
+> Core systems are still being implemented, and many features are incomplete.
+> Expect bugs and breaking changes.
 
 ## ✨ Features
 
