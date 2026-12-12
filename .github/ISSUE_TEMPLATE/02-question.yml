@@ -1,0 +1,32 @@
+name: Question
+description: Ask a miscellaneous question about GoTAU.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for taking the time to ask a question!
+
+        GoTAU is currently under active development.
+        The CLI and GUI editor are planned components and may not yet be available.
+
+  - type: dropdown
+    id: component
+    attributes:
+      label: Affected component
+      options:
+        - Core (public Go library / synth engine)
+        - CLI (planned)
+        - GUI (planned)
+        - Build / Tooling
+        - Other / Unsure
+    validations:
+      required: true
+
+  - type: textarea
+    id: question
+    attributes:
+      label: Question Details
+      description: |
+        Please provide a detailed description of your question.
+    validations:
+      required: true
