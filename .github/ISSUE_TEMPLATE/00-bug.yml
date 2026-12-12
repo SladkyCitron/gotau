@@ -7,13 +7,15 @@ body:
       value: |
         Thank you for taking the time to fill out this bug report!
 
-        GoTAU is currently under active development.
-        The CLI and GUI editor are planned components and may not yet be available.
-
   - type: dropdown
     id: component
     attributes:
       label: Affected component
+      description: |
+        Please select the component of GoTAU that is affected by this bug.
+
+        GoTAU is currently under active development.
+        The CLI and GUI editor are planned components and may not yet be available.
       options:
         - Core (public Go library / synth engine)
         - CLI (planned)
