@@ -9,7 +9,7 @@ body:
   - type: dropdown
     id: component
     attributes:
-      label: Affected component
+      label: Related component
       description: |
         Please select the component of GoTAU that is related to your question.
 
