@@ -1,5 +1,6 @@
 name: Question
 description: Ask a miscellaneous question about GoTAU.
+labels: question
 body:
   - type: markdown
     attributes:
