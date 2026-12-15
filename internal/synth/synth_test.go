@@ -14,6 +14,7 @@ import (
 	"github.com/SladkyCitron/gotau/voicebank"
 	"github.com/SladkyCitron/resona/aio"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"gitlab.com/gomidi/midi/v2"
 )
 
@@ -224,9 +225,7 @@ func readTestVoicebank(t *testing.T, oto string) *voicebank.Voicebank {
 		"oto.ini":    &fstest.MapFile{Data: []byte(oto)},
 		"sample.wav": &fstest.MapFile{Data: sample},
 	})
-	if !assert.NoError(t, err) {
-		t.FailNow()
-	}
+	require.NoError(t, err)
 	return vb
 }
 
