@@ -44,9 +44,6 @@ func (s *scheduler) ensureQueueSorted() {
 	if !slices.IsSortedFunc(s.tempoChanges, cmpFn) {
 		slices.SortFunc(s.tempoChanges, cmpFn)
 	}
-	if len(s.queue) > 0 && s.tickPos > s.queue[0].Position {
-		s.tickPos = s.queue[0].Position
-	}
 }
 
 func (s *scheduler) pop() (sequence.Note, bool) {
