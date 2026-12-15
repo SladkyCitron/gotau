@@ -27,6 +27,14 @@ func (s *scheduler) setTempoChanges(changes ...sequence.TempoChange) {
 	s.ensureQueueSorted()
 }
 
+// setTempoChangesAndEnqueue sets the tempo changes and enqueues the notes in one operation.
+// This is useful for setting up the scheduler with a new sequence.
+func (s *scheduler) setTempoChangesAndEnqueue(changes []sequence.TempoChange, notes ...sequence.Note) {
+	s.tempoChanges = append(s.tempoChanges[:0], changes...)
+	s.queue = append(s.queue, notes...)
+	s.ensureQueueSorted()
+}
+
 func cmpNoteFn(a, b sequence.Note) int {
 	return cmp.Compare(a.Position, b.Position)
 }

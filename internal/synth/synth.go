@@ -124,8 +124,7 @@ func (s *Synth) Enqueue(notes ...sequence.Note) {
 func (s *Synth) EnqueueSequence(seq sequence.Sequence) {
 	s.SetResolution(seq.Metadata.Resolution)
 	s.SetTempo(seq.Metadata.Tempo)
-	s.sched.setTempoChanges(seq.TempoChanges...)
-	s.Enqueue(seq.Notes...)
+	s.sched.setTempoChangesAndEnqueue(seq.TempoChanges, seq.Notes...)
 }
 
 func (s *Synth) ReadSamples(p []float32) (int, error) {
