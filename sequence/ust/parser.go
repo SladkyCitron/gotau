@@ -220,6 +220,15 @@ func (f *File) parseNote(sec ini.Section) (Note, error) {
 	}
 	note.NoteNum = midi.Note(noteNum)
 
+	// Tempo
+	note.Tempo, err = optionalFloat(sec, "Tempo")
+	if err != nil {
+		return Note{}, fmt.Errorf("failed to parse tempo: %w", err)
+	}
+	if note.Tempo != nil && *note.Tempo <= 0 {
+		return Note{}, fmt.Errorf("invalid tempo: %f", *note.Tempo)
+	}
+
 	// Intensity
 	note.Intensity = 100
 	if intensity, err := optionalFloat(sec, "Intensity"); err != nil {

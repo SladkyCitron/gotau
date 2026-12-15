@@ -9,6 +9,7 @@ type Note struct {
 	Length               int        // Length is the duration in ticks.
 	Lyric                string     // Lyric is the lyric or phoneme to be sung.
 	NoteNum              midi.Note  // NoteNum is the MIDI note number.
+	Tempo                *float64   // Tempo is the tempo in beats per minute (BPM). It's used for tempo changes in UST files.
 	Intensity            float64    // Intensity is the loudness or intensity of the note (default = 100).
 	Velocity             float64    // Velocity affects timing (smaller = more rushed; rarely used).
 	Modulation           float64    // Modulation is the modulation depth, mostly used for vibrato (default = 0).

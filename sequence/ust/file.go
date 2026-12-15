@@ -76,6 +76,14 @@ func (f *File) Sequence() (sequence.Sequence, error) {
 			Flags:                flags,
 			FlagsText:            note.Flags,
 		})
+
+		if note.Tempo != nil {
+			seq.TempoChanges = append(seq.TempoChanges, sequence.TempoChange{
+				Position: position,
+				Tempo:    *note.Tempo,
+			})
+		}
+
 		position += note.Length
 	}
 	seq.EndPosition = position
