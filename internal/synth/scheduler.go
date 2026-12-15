@@ -3,6 +3,7 @@ package synth
 import (
 	"cmp"
 	"slices"
+	"sync"
 
 	"github.com/SladkyCitron/gotau/internal/timeutil"
 	"github.com/SladkyCitron/gotau/sequence"
@@ -38,12 +39,21 @@ func cmpFn[T sequence.Note | sequence.TempoChange](a, b T) int {
 }
 
 func (s *scheduler) ensureQueueSorted() {
-	if !slices.IsSortedFunc(s.queue, cmpFn) {
-		slices.SortFunc(s.queue, cmpFn)
-	}
-	if !slices.IsSortedFunc(s.tempoChanges, cmpFn) {
-		slices.SortFunc(s.tempoChanges, cmpFn)
-	}
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		if !slices.IsSortedFunc(s.queue, cmpFn) {
+			slices.SortFunc(s.queue, cmpFn)
+		}
+	}()
+	go func() {
+		defer wg.Done()
+		if !slices.IsSortedFunc(s.tempoChanges, cmpFn) {
+			slices.SortFunc(s.tempoChanges, cmpFn)
+		}
+	}()
+	wg.Wait()
 }
 
 func (s *scheduler) pop() (sequence.Note, bool) {
