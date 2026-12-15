@@ -138,6 +138,28 @@ func (s Sequence) TempoAt(pos int) float64 {
 
 // Duration returns the sequence's length as a [time.Duration].
 func (s Sequence) Duration() time.Duration {
-	//TODO: this is not accurate if there are tempo changes, but it's good enough for now
-	return timeutil.TicksToDuration(s.Len(), s.Metadata.Resolution, s.Metadata.Tempo)
+	length := s.Len()
+
+	// Fast path for sequences without tempo changes
+	if len(s.TempoChanges) == 0 {
+		return timeutil.TicksToDuration(length, s.Metadata.Resolution, s.Metadata.Tempo)
+	}
+
+	tempo := s.Metadata.Tempo
+	position := 0
+	duration := time.Duration(0)
+	for _, change := range s.TempoChanges {
+		if change.Position <= 0 {
+			tempo = change.Tempo
+			continue
+		}
+		if change.Position >= length {
+			break
+		}
+
+		duration += timeutil.TicksToDuration(change.Position-position, s.Metadata.Resolution, tempo)
+		position = change.Position
+		tempo = change.Tempo
+	}
+	return duration + timeutil.TicksToDuration(length-position, s.Metadata.Resolution, tempo)
 }
