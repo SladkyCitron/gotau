@@ -15,6 +15,7 @@ import (
 
 	"github.com/SladkyCitron/gotau/cache"
 	"github.com/SladkyCitron/gotau/concat"
+	"github.com/SladkyCitron/gotau/internal/timeutil"
 	"github.com/SladkyCitron/gotau/phonemizer"
 	"github.com/SladkyCitron/gotau/resampler"
 	"github.com/SladkyCitron/gotau/sequence"
@@ -101,6 +102,11 @@ func (s *Synth) SetResolution(resolution int) {
 // SetTempo sets the playback tempo in beats per minute (BPM).
 func (s *Synth) SetTempo(tempo float64) {
 	s.sched.bpm = tempo
+	s.sched.setTempoChanges(nil...)
+}
+
+func (s *Synth) SetTempoChanges(changes ...sequence.TempoChange) {
+	s.sched.setTempoChanges(changes...)
 }
 
 // Enqueue adds notes to the synthesis queue.
@@ -114,10 +120,11 @@ func (s *Synth) Enqueue(notes ...sequence.Note) {
 // EnqueueSequence adds all notes from the given sequence to the synthesis
 // queue and updates the synthesizer's timing parameters.
 //
-// The sequence's resolution and tempo override the current scheduler settings.
+// The sequence's resolution and tempo map override the current scheduler settings.
 func (s *Synth) EnqueueSequence(seq sequence.Sequence) {
 	s.SetResolution(seq.Metadata.Resolution)
 	s.SetTempo(seq.Metadata.Tempo)
+	s.sched.setTempoChanges(seq.TempoChanges...)
 	s.Enqueue(seq.Notes...)
 }
 
@@ -143,7 +150,7 @@ func (s *Synth) ReadSamples(p []float32) (int, error) {
 			return 0, fmt.Errorf("gotau Synth: failed to render note %q: %w", note.Lyric, err)
 		}
 		if prev != nil {
-			frame := int(math.Round(s.sched.ticksToSeconds(prev.Position+prev.Duration) * float64(s.sr)))
+			frame := int(math.Round(s.sched.secondsAtTick(prev.Position+prev.Duration) * float64(s.sr)))
 			s.padRenderBufToFrame(frame)
 			if frame > s.safeReadEnd {
 				s.safeReadEnd = frame
@@ -272,17 +279,18 @@ func (s *Synth) renderNotes(note sequence.Note, prev *sequence.Note, next *seque
 func (s *Synth) renderSingleNote(note sequence.Note, otoEntry otoini.Entry, preutterMs, overlapMs, nextPreutterMs, nextOverlap float64, prev, next *sequence.Note, pitchNotes []sequence.Note, pitchNoteIndex int) (retErr error) {
 	preutterSec := preutterMs / 1000
 
-	startSec := s.sched.ticksToSeconds(note.Position) - preutterSec
+	startSec := s.sched.secondsAtTick(note.Position) - preutterSec
 	s.padRenderBufToFrame(int(math.Round(startSec * float64(s.sr))))
 
-	durationMs := s.sched.ticksToSeconds(note.Duration) * 1000
+	durationMs := s.sched.secondsBetweenTicks(note.Position, note.Position+note.Duration) * 1000
 	timing := CalculateResamplerTiming(otoEntry, note, durationMs, preutterMs, next, nextPreutterMs, nextOverlap)
 	pitchLeadingMs := timing.Leading
 
 	// Generate the pitch bend curve from the resampler output start.
 	const pitchIntervalTicks = 5
-	pitchIntervalMs := s.sched.ticksToSeconds(pitchIntervalTicks) * 1000
-	pitchBend := SamplePitchBend(pitchNotes, pitchNoteIndex, s.sched.tpqn, s.sched.bpm, pitchLeadingMs, timing.Length, pitchIntervalMs)
+	pitchIntervalMs := s.sched.secondsBetweenTicks(note.Position, note.Position+pitchIntervalTicks) * 1000
+	pitchBend := SamplePitchBend(pitchNotes, pitchNoteIndex, s.sched.tpqn, s.sched.bpm, s.sched.tempoChanges, pitchLeadingMs, timing.Length, pitchIntervalMs)
+	noteTempo := s.sched.tempoAt(note.Position)
 
 	flags, flagsText := s.ResamplerFlags(note)
 	resampleCfg := resampler.ResampleConfig{
@@ -296,7 +304,7 @@ func (s *Synth) renderSingleNote(note sequence.Note, otoEntry otoini.Entry, preu
 		Cutoff:      timing.Cutoff,
 		Intensity:   note.Intensity,
 		Modulation:  note.Modulation,
-		Tempo:       s.sched.bpm,
+		Tempo:       noteTempo,
 		PitchBend:   pitchBend,
 		AudioFormat: afmt.Format{SampleRate: freq.Frequency(s.sr) * freq.Hertz, NumChannels: 1},
 	}
@@ -422,9 +430,9 @@ func (s *Synth) renderSingleNote(note sequence.Note, otoEntry otoini.Entry, preu
 	concatCfg := concat.ConcatenateConfig{
 		Offset:      timing.SkipOver + effectiveStartPoint(note),
 		Duration:    note.Duration,
-		Tempo:       s.sched.bpm,
+		Tempo:       noteTempo,
 		Resolution:  s.sched.tpqn,
-		LengthDelta: timing.LengthCorrection,
+		LengthDelta: timing.LengthCorrection + durationMs - timeutil.TicksToSeconds(note.Duration, s.sched.tpqn, noteTempo)*1000,
 		Overlap:     overlapMs,
 		Envelope:    ConcatEnvelope(note.Envelope, note, durationMs, preutterMs, overlapMs, prev, next, nextPreutterMs, nextOverlap),
 		AudioFormat: afmt.Format{SampleRate: freq.Frequency(s.sr) * freq.Hertz, NumChannels: 1},
@@ -447,7 +455,7 @@ func (s *Synth) renderSingleNote(note sequence.Note, otoEntry otoini.Entry, preu
 }
 
 func (s *Synth) padRenderBufToTick(tick int) {
-	frame := int(math.Round(s.sched.ticksToSeconds(tick) * float64(s.sr)))
+	frame := int(math.Round(s.sched.secondsAtTick(tick) * float64(s.sr)))
 	s.padRenderBufToFrame(frame)
 }
 

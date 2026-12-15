@@ -145,6 +145,34 @@ func TestReadSamplesDoesNotAppendTrailingSequenceRest(t *testing.T) {
 	}
 }
 
+func TestReadSamplesAppliesTempoChangesToNotesAndTimeline(t *testing.T) {
+	res := &readTestResampler{}
+	cat := &readTestRecordingConcatenator{}
+	s := synth.New(44100, readTestVoicebank(t, "sample.wav=a,0,100,0,0,0\n"), res, cat)
+	s.EnqueueSequence(sequence.Sequence{
+		Metadata: sequence.Metadata{Resolution: 480, Tempo: 120},
+		Notes: []sequence.Note{
+			{Position: 0, Duration: 480, Lyric: "a", Note: midi.Note(60), Velocity: 100},
+			{Position: 480, Duration: 480, Lyric: "a", Note: midi.Note(62), Velocity: 100},
+		},
+		TempoChanges: []sequence.TempoChange{{Position: 240, Tempo: 60}},
+	})
+
+	out := readAllSamples(t, s)
+
+	assert.Equal(t, int(1.75*44100), len(out))
+	if assert.Len(t, cat.configs, 2) {
+		assert.Equal(t, 120.0, cat.configs[0].Tempo)
+		assert.InDelta(t, 250.0, cat.configs[0].LengthDelta, 1e-9)
+		assert.Equal(t, 60.0, cat.configs[1].Tempo)
+		assert.InDelta(t, 0.0, cat.configs[1].LengthDelta, 1e-9)
+	}
+	if assert.Len(t, res.configs, 2) {
+		assert.Equal(t, 120.0, res.configs[0].Tempo)
+		assert.Equal(t, 60.0, res.configs[1].Tempo)
+	}
+}
+
 func TestSynthDefaultFlagsAreUsedOnlyWhenNoteFlagsAreAbsent(t *testing.T) {
 	s := synth.New(44100, readTestVoicebank(t, ""), &readTestResampler{}, &concat.Append{})
 	assert.NoError(t, s.SetDefaultResamplerFlags("g0B0H0P86"))
@@ -203,13 +231,15 @@ func readTestVoicebank(t *testing.T, oto string) *voicebank.Voicebank {
 }
 
 type readTestResampler struct {
-	calls int
+	calls   int
+	configs []resampler.ResampleConfig
 }
 
 func (r *readTestResampler) ID() string { return "read-test" }
 
-func (r *readTestResampler) Resample(_ aio.SampleReader, _ resampler.ResampleConfig) (aio.SampleReader, error) {
+func (r *readTestResampler) Resample(_ aio.SampleReader, cfg resampler.ResampleConfig) (aio.SampleReader, error) {
 	r.calls++
+	r.configs = append(r.configs, cfg)
 	return &readTestSampleReader{samples: []float32{1, 2, 3}}, nil
 }
 
@@ -241,10 +271,12 @@ func (c *readTestConcatenator) Concatenate(tail, note []float32, _ concat.Concat
 type readTestRecordingConcatenator struct {
 	tailLengths []int
 	offsets     []float64
+	configs     []concat.ConcatenateConfig
 }
 
 func (c *readTestRecordingConcatenator) Concatenate(tail, note []float32, cfg concat.ConcatenateConfig) ([]float32, error) {
 	c.tailLengths = append(c.tailLengths, len(tail))
 	c.offsets = append(c.offsets, cfg.Offset)
+	c.configs = append(c.configs, cfg)
 	return append(tail, note...), nil
 }
