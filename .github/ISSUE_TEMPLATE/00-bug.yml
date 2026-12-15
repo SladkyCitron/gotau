@@ -75,6 +75,15 @@ body:
       required: false
 
   - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: |
+        Please provide a detailed description of the issue.
+    validations:
+      required: true
+
+  - type: textarea
     id: repro_steps
     attributes:
       label: Steps to Reproduce
@@ -100,10 +109,3 @@ body:
         Please describe what actually happened.
     validations:
       required: true
-
-  - type: textarea
-    id: additional_info
-    attributes:
-      label: Additional Information
-      description: |
-        Anything else you feel is useful to add?
