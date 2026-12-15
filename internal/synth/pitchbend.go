@@ -3,21 +3,21 @@ package synth
 import (
 	"math"
 
-	"github.com/SladkyCitron/gotau/internal/timeutil"
 	"github.com/SladkyCitron/gotau/sequence"
 	"github.com/SladkyCitron/gotau/umath"
 )
 
 // SamplePitchBend samples a note's pitch bend in the context of neighboring notes.
-func SamplePitchBend(notes []sequence.Note, noteIndex, tpqn int, bpm, leadingMs, lengthMs, intervalMs float64) []float64 {
+func SamplePitchBend(notes []sequence.Note, noteIndex, tpqn int, bpm float64, tempoChanges []sequence.TempoChange, leadingMs, lengthMs, intervalMs float64) []float64 {
 	note := notes[noteIndex]
+	sched := scheduler{tpqn: tpqn, bpm: bpm, tempoChanges: tempoChanges}
 	count := max(0, int(math.Ceil(lengthMs/intervalMs)))
 	pitchBend := make([]float64, count)
 	for i := range pitchBend {
 		localMs := float64(i)*intervalMs - leadingMs
 		baseNoteIndex := 0
 		for j := range notes {
-			notePositionMs := timeutil.TicksToSeconds(notes[j].Position-note.Position, tpqn, bpm) * 1000
+			notePositionMs := sched.secondsBetweenTicks(note.Position, notes[j].Position) * 1000
 			if notePositionMs > localMs {
 				break
 			}
@@ -28,8 +28,8 @@ func SamplePitchBend(notes []sequence.Note, noteIndex, tpqn int, bpm, leadingMs,
 
 		for j := range notes {
 			curveNote := notes[j]
-			curveLocalMs := localMs - timeutil.TicksToSeconds(curveNote.Position-note.Position, tpqn, bpm)*1000
-			curveDurationMs := timeutil.TicksToSeconds(curveNote.Duration, tpqn, bpm) * 1000
+			curveLocalMs := localMs - sched.secondsBetweenTicks(note.Position, curveNote.Position)*1000
+			curveDurationMs := sched.secondsBetweenTicks(curveNote.Position, curveNote.Position+curveNote.Duration) * 1000
 			if curveLocalMs >= curveDurationMs || !curveActiveAt(curveNote.PitchBend, curveLocalMs) {
 				continue
 			}
@@ -37,7 +37,7 @@ func SamplePitchBend(notes []sequence.Note, noteIndex, tpqn int, bpm, leadingMs,
 			curveBaseNote := curveNote
 			if j > 0 {
 				previous := notes[j-1]
-				previousEndMs := timeutil.TicksToSeconds(previous.Position+previous.Duration-note.Position, tpqn, bpm) * 1000
+				previousEndMs := sched.secondsBetweenTicks(note.Position, previous.Position+previous.Duration) * 1000
 				if localMs < previousEndMs {
 					curveBaseNote = previous
 				}

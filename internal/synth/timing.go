@@ -36,8 +36,8 @@ func (s *Synth) AdjustPreutterOverlap(otoEntry otoini.Entry, note sequence.Note,
 		return math.Max(0, preutterMs), overlapMs
 	}
 
-	previousDuration := s.sched.ticksToSeconds(prev.Duration) * 1000
-	gap := s.sched.ticksToSeconds(note.Position-prev.Position-prev.Duration) * 1000
+	previousDuration := s.sched.secondsBetweenTicks(prev.Position, prev.Position+prev.Duration) * 1000
+	gap := s.sched.secondsBetweenTicks(prev.Position+prev.Duration, note.Position) * 1000
 	maxPreutter := preutterMs
 	if gap <= 0 {
 		if overlapMs > 0 && preutterMs-overlapMs > previousDuration*0.5 {

@@ -38,6 +38,7 @@ func TestParse(t *testing.T) {
 						Length:       720,
 						Lyric:        "a",
 						NoteNum:      midi.Note(69),
+						Tempo:        float64Ptr(140),
 						Intensity:    100,
 						Velocity:     100,
 						Modulation:   0,
