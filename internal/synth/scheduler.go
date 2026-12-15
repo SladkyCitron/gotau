@@ -23,15 +23,30 @@ func (s *scheduler) enqueue(notes ...sequence.Note) {
 
 func (s *scheduler) setTempoChanges(changes ...sequence.TempoChange) {
 	s.tempoChanges = append(s.tempoChanges[:0], changes...)
+	s.ensureQueueSorted()
 }
 
-var cmpFn = func(a, b sequence.Note) int { return cmp.Compare(a.Position, b.Position) }
+func cmpFn[T sequence.Note | sequence.TempoChange](a, b T) int {
+	switch v := any(a).(type) {
+	case sequence.Note:
+		return cmp.Compare(v.Position, any(b).(sequence.Note).Position)
+	case sequence.TempoChange:
+		return cmp.Compare(v.Position, any(b).(sequence.TempoChange).Position)
+	default:
+		panic("unsupported type")
+	}
+}
 
 func (s *scheduler) ensureQueueSorted() {
-	if slices.IsSortedFunc(s.queue, cmpFn) {
-		return
+	if !slices.IsSortedFunc(s.queue, cmpFn) {
+		slices.SortFunc(s.queue, cmpFn)
 	}
-	slices.SortFunc(s.queue, cmpFn)
+	if !slices.IsSortedFunc(s.tempoChanges, cmpFn) {
+		slices.SortFunc(s.tempoChanges, cmpFn)
+	}
+	if len(s.queue) > 0 && s.tickPos > s.queue[0].Position {
+		s.tickPos = s.queue[0].Position
+	}
 }
 
 func (s *scheduler) pop() (sequence.Note, bool) {
