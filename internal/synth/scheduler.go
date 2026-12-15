@@ -27,15 +27,12 @@ func (s *scheduler) setTempoChanges(changes ...sequence.TempoChange) {
 	s.ensureQueueSorted()
 }
 
-func cmpFn[T sequence.Note | sequence.TempoChange](a, b T) int {
-	switch v := any(a).(type) {
-	case sequence.Note:
-		return cmp.Compare(v.Position, any(b).(sequence.Note).Position)
-	case sequence.TempoChange:
-		return cmp.Compare(v.Position, any(b).(sequence.TempoChange).Position)
-	default:
-		panic("unsupported type")
-	}
+func cmpNoteFn(a, b sequence.Note) int {
+	return cmp.Compare(a.Position, b.Position)
+}
+
+func cmpTempoChangeFn(a, b sequence.TempoChange) int {
+	return cmp.Compare(a.Position, b.Position)
 }
 
 func (s *scheduler) ensureQueueSorted() {
@@ -43,14 +40,14 @@ func (s *scheduler) ensureQueueSorted() {
 	wg.Add(2)
 	go func() {
 		defer wg.Done()
-		if !slices.IsSortedFunc(s.queue, cmpFn) {
-			slices.SortFunc(s.queue, cmpFn)
+		if !slices.IsSortedFunc(s.queue, cmpNoteFn) {
+			slices.SortFunc(s.queue, cmpNoteFn)
 		}
 	}()
 	go func() {
 		defer wg.Done()
-		if !slices.IsSortedFunc(s.tempoChanges, cmpFn) {
-			slices.SortFunc(s.tempoChanges, cmpFn)
+		if !slices.IsSortedFunc(s.tempoChanges, cmpTempoChangeFn) {
+			slices.SortFunc(s.tempoChanges, cmpTempoChangeFn)
 		}
 	}()
 	wg.Wait()
