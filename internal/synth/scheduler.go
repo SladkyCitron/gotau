@@ -50,12 +50,6 @@ func (s *scheduler) peek() (sequence.Note, bool) {
 	return s.queue[0], true
 }
 
-/*
-func (s *scheduler) secondsToTicks(seconds float64) int {
-	return timeutil.SecondsToTicks(seconds, s.tpqn, s.bpm)
-}
-*/
-
 func (s *scheduler) tempoAt(tick int) float64 {
 	tempo := s.bpm
 	for _, change := range s.tempoChanges {
