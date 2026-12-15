@@ -42,6 +42,8 @@ func (f *File) Sequence() (sequence.Sequence, error) {
 			Resolution:    480, // MIDI sequencing default
 			Tempo:         f.Settings.Tempo,
 		},
+		Notes:        make([]sequence.Note, 0, len(f.Notes)),
+		TempoChanges: make([]sequence.TempoChange, 0, (len(f.Notes)/4)+1), // guess a reasonable default capacity for tempo changes
 	}
 
 	var position int
