@@ -52,6 +52,34 @@ func TestFile_SequenceMode1PitchBend(t *testing.T) {
 	})
 }
 
+func TestFile_SequencePitchBendUsesEffectiveTempo(t *testing.T) {
+	file := &ust.File{
+		Settings: ust.Settings{Tempo: 120},
+		Notes: []ust.Note{
+			{Length: 240, Lyric: "R", Tempo: float64Ptr(60)},
+			{
+				Length:  480,
+				Lyric:   "a",
+				NoteNum: midi.Note(60),
+				PitchBend: &ust.PitchBend{
+					Pitches: []float64{0, 100},
+					Widths:  []float64{120},
+					Ys:      []float64{10},
+				},
+			},
+		},
+	}
+
+	got, err := file.Sequence()
+	assert.NoError(t, err)
+	assert.InDelta(t, 5*1000.0/480, got.Notes[0].PitchBend[1].X, 1e-12)
+
+	file.Settings.Mode2 = true
+	got, err = file.Sequence()
+	assert.NoError(t, err)
+	assert.InDelta(t, 1000, got.Notes[0].PitchBend[len(got.Notes[0].PitchBend)-1].X, 1e-12)
+}
+
 func TestFile_Sequence(t *testing.T) {
 	preutterance := 12.5
 	preutteranceOverride := 6.25

@@ -47,8 +47,10 @@ func (f *File) Sequence() (sequence.Sequence, error) {
 	}
 
 	var position int
+	effectiveTempo := f.Settings.Tempo
 	for i, note := range f.Notes {
 		if note.Tempo != nil {
+			effectiveTempo = *note.Tempo
 			seq.TempoChanges = append(seq.TempoChanges, sequence.TempoChange{
 				Position: position,
 				Tempo:    *note.Tempo,
@@ -65,7 +67,7 @@ func (f *File) Sequence() (sequence.Sequence, error) {
 			return sequence.Sequence{}, fmt.Errorf("ust Sequence: failed to parse flags for note #%04d: %w", i+1, err)
 		}
 
-		noteDurMs := timeutil.TicksToSeconds(note.Length, seq.Metadata.Resolution, seq.Metadata.Tempo) * 1000
+		noteDurMs := timeutil.TicksToSeconds(note.Length, seq.Metadata.Resolution, effectiveTempo) * 1000
 		seq.Notes = append(seq.Notes, sequence.Note{
 			Position:             position,
 			Duration:             note.Length,
@@ -81,7 +83,7 @@ func (f *File) Sequence() (sequence.Sequence, error) {
 			VoiceOverlapOverride: note.VoiceOverlapOverride,
 			StartPointOverride:   note.StartPointOverride,
 			Envelope:             envelopeToCurve(note.Envelope),
-			PitchBend:            pitchBendToCurve(note.PitchBend, f.Settings.Mode2, noteDurMs, timeutil.TicksToSeconds(5, seq.Metadata.Resolution, seq.Metadata.Tempo)*1000),
+			PitchBend:            pitchBendToCurve(note.PitchBend, f.Settings.Mode2, noteDurMs, timeutil.TicksToSeconds(5, seq.Metadata.Resolution, effectiveTempo)*1000),
 			Flags:                flags,
 			FlagsText:            note.Flags,
 		})
