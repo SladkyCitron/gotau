@@ -51,6 +51,7 @@ func (s *scheduler) peek() (sequence.Note, bool) {
 }
 
 func (s *scheduler) tempoAt(tick int) float64 {
+	//TODO: this is copied from the sequence package, maybe we can unify it using an abstraction
 	tempo := s.bpm
 	for _, change := range s.tempoChanges {
 		if change.Position > tick {
