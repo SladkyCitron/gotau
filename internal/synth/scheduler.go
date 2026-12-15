@@ -45,7 +45,6 @@ func cmpTempoChangeFn(a, b sequence.TempoChange) int {
 
 func (s *scheduler) ensureQueueSorted() {
 	var wg sync.WaitGroup
-	wg.Add(2)
 	wg.Go(func() {
 		if !slices.IsSortedFunc(s.queue, cmpNoteFn) {
 			slices.SortFunc(s.queue, cmpNoteFn)
