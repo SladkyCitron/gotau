@@ -105,7 +105,7 @@ func (s *scheduler) secondsBetweenTicks(start, end int) float64 {
 	tempo := s.tempoAt(start)
 	seconds := 0.0
 	for _, change := range s.tempoChanges {
-		if change.Position <= position {
+		if change.Position <= start {
 			continue
 		}
 		if change.Position >= end {
