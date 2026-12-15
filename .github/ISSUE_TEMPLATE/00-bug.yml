@@ -47,10 +47,20 @@ body:
   - type: input
     id: os
     attributes:
-      label: Operating System and Architecture
+      label: Operating System
       description: |
-        Please provide the operating system and architecture you are using.
-      placeholder: e.g. Windows, macOS, Linux, amd64, arm64
+        Please provide the operating system you are using.
+      placeholder: e.g. Windows, macOS, Linux
+    validations:
+      required: true
+
+  - type: input
+    id: arch
+    attributes:
+      label: Architecture
+      description: |
+        Please provide the architecture of the system you are using.
+      placeholder: e.g. amd64, arm64
     validations:
       required: true
 
