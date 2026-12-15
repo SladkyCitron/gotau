@@ -11,6 +11,7 @@ jobs:
   label-component:
     runs-on: ubuntu-latest
     permissions:
+      contents: read
       issues: write
     strategy:
       matrix:
