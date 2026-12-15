@@ -287,9 +287,9 @@ func (s *Synth) renderSingleNote(note sequence.Note, otoEntry otoini.Entry, preu
 
 	// Generate the pitch bend curve from the resampler output start.
 	const pitchIntervalTicks = 5
-	pitchIntervalMs := s.sched.secondsBetweenTicks(note.Position, note.Position+pitchIntervalTicks) * 1000
-	pitchBend := SamplePitchBend(pitchNotes, pitchNoteIndex, s.sched.tpqn, s.sched.bpm, s.sched.tempoChanges, pitchLeadingMs, timing.Length, pitchIntervalMs)
 	noteTempo := s.sched.tempoAt(note.Position)
+	pitchIntervalMs := timeutil.TicksToSeconds(pitchIntervalTicks, s.sched.tpqn, noteTempo) * 1000
+	pitchBend := SamplePitchBend(pitchNotes, pitchNoteIndex, s.sched.tpqn, s.sched.bpm, s.sched.tempoChanges, pitchLeadingMs, timing.Length, pitchIntervalMs)
 
 	flags, flagsText := s.ResamplerFlags(note)
 	resampleCfg := resampler.ResampleConfig{
