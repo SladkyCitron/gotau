@@ -22,8 +22,8 @@ jobs:
       - name: Parse issue form
         uses: stefanbuck/github-issue-parser@v3
         id: issue-parser
-        with:
-          template-path: .github/ISSUE_TEMPLATE/${{ matrix.template }}
+        issue-body: ${{ github.event.issue.body }}
+        template-path: .github/ISSUE_TEMPLATE/${{ matrix.template }}
 
       - name: Set issue labels
         uses: redhat-plumbers-in-action/advanced-issue-labeler@v3
