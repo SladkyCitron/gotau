@@ -31,6 +31,45 @@ func TestSequence_LenIncludesGapsAndTrailingRests(t *testing.T) {
 	assert.Equal(t, 960, seq.Len())
 }
 
+func TestSequence_TempoAt(t *testing.T) {
+	seq := sequence.Sequence{
+		Metadata: sequence.Metadata{Tempo: 120},
+		TempoChanges: []sequence.TempoChange{
+			{Position: 480, Tempo: 140},
+			{Position: 960, Tempo: 90},
+		},
+	}
+
+	tests := []struct {
+		name string
+		pos  int
+		want float64
+	}{
+		{name: "negative position", pos: -1, want: 120},
+		{name: "before first change", pos: 479, want: 120},
+		{name: "at first change", pos: 480, want: 140},
+		{name: "between changes", pos: 959, want: 140},
+		{name: "at second change", pos: 960, want: 90},
+		{name: "after final change", pos: 1920, want: 90},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.want, seq.TempoAt(tt.pos))
+		})
+	}
+}
+
+func TestSequence_TempoAtNoTempoChanges(t *testing.T) {
+	seq := sequence.Sequence{
+		Metadata: sequence.Metadata{Tempo: 125},
+	}
+
+	assert.Equal(t, 125.0, seq.TempoAt(0))
+	assert.Equal(t, 125.0, seq.TempoAt(480))
+	assert.Equal(t, 125.0, seq.TempoAt(1920))
+}
+
 func TestSequence_Duration(t *testing.T) {
 	seq := sequence.Sequence{
 		Metadata: sequence.Metadata{

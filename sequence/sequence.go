@@ -16,6 +16,9 @@ type Sequence struct {
 	// Notes is the list of notes. It should be sorted by position (ascending).
 	Notes []Note
 
+	// TempoChanges is the list of tempo changes. It should be sorted by position (ascending).
+	TempoChanges []TempoChange
+
 	// EndPosition is the sequence end in MIDI ticks, including trailing rests.
 	EndPosition int
 }
@@ -94,6 +97,14 @@ type Note struct {
 	FlagsText string
 }
 
+type TempoChange struct {
+	// Position is the position of the tempo change in MIDI ticks.
+	Position int
+
+	// Tempo is the new tempo in beats per minute (BPM).
+	Tempo float64
+}
+
 // Sequencer is the interface for something that can produce a [Sequence].
 type Sequencer interface {
 	// Sequence produces a [Sequence].
@@ -109,7 +120,24 @@ func (s Sequence) Len() int {
 	return length
 }
 
+// TempoAt returns the tempo at a given position in MIDI ticks.
+// If there are no tempo changes, it returns the sequence's default tempo.
+func (s Sequence) TempoAt(pos int) float64 {
+	if len(s.TempoChanges) == 0 {
+		return s.Metadata.Tempo
+	}
+	tempo := s.Metadata.Tempo
+	for _, change := range s.TempoChanges {
+		if change.Position > pos {
+			break
+		}
+		tempo = change.Tempo
+	}
+	return tempo
+}
+
 // Duration returns the sequence's length as a [time.Duration].
 func (s Sequence) Duration() time.Duration {
+	//TODO: this is not accurate if there are tempo changes, but it's good enough for now
 	return timeutil.TicksToDuration(s.Len(), s.Metadata.Resolution, s.Metadata.Tempo)
 }
