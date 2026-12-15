@@ -1,0 +1,14 @@
+policy:
+  - template: [00-bug.yml, 01-feature.yml, 02-question.yml]
+    section:
+      - id: [component]
+        block-list: [Other / Unsure]
+        label:
+          - name: core
+            keys: [Core (public Go library / synth engine)]
+          - name: cli
+            keys: [CLI (planned)]
+          - name: gui
+            keys: [GUI (planned)]
+          - name: tooling
+            keys: [Build / Tooling]
