@@ -176,7 +176,7 @@ func TestReadSamplesAppliesTempoChangesToNotesAndTimeline(t *testing.T) {
 
 func TestSynthDefaultFlagsAreUsedOnlyWhenNoteFlagsAreAbsent(t *testing.T) {
 	s := synth.New(44100, readTestVoicebank(t, ""), &readTestResampler{}, &concat.Append{})
-	assert.NoError(t, s.SetDefaultResamplerFlags("g0B0H0P86"))
+	assert.NoError(t, s.SetDefaultResamplerFlagsText("g0B0H0P86"))
 
 	flags, text := s.ResamplerFlags(sequence.Note{})
 	assert.Equal(t, "g0B0H0P86", text)

@@ -81,11 +81,18 @@ func (s *Synth) SetResamplerCache(c cache.Cache) {
 }
 
 // SetDefaultResamplerFlags sets the resampler flags used when a note has none.
-func (s *Synth) SetDefaultResamplerFlags(flags string) error {
+func (s *Synth) SetDefaultResamplerFlags(flags sequence.Flags) {
+	s.defaultFlags = flags
+	s.defaultFlagsText = flags.String()
+}
+
+// SetDefaultResamplerFlagsText sets the resampler flags from their string representation.
+func (s *Synth) SetDefaultResamplerFlagsText(flags string) error {
 	parsed, err := sequence.ParseFlags(flags)
 	if err != nil {
 		return fmt.Errorf("gotau Synth: invalid default resampler flags: %w", err)
 	}
+
 	s.defaultFlags = parsed
 	s.defaultFlagsText = flags
 	return nil

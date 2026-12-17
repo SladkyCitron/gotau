@@ -32,6 +32,11 @@ type SynthConfig struct {
 	//
 	// If nil, no caching is performed.
 	ResamplerCache cache.Cache
+
+	// DefaultResamplerFlags is the default resampler flags used when a note has none.
+	//
+	// If empty, ? is used as the default resampler flags.
+	DefaultResamplerFlags sequence.Flags
 }
 
 // Synth renders notes into audio samples.
@@ -91,8 +96,13 @@ func (s *Synth) SetResamplerCache(c cache.Cache) {
 }
 
 // SetDefaultResamplerFlags sets the resampler flags used when a note has none.
-func (s *Synth) SetDefaultResamplerFlags(flags string) error {
-	return s.inner.SetDefaultResamplerFlags(flags)
+func (s *Synth) SetDefaultResamplerFlags(flags sequence.Flags) {
+	s.inner.SetDefaultResamplerFlags(flags)
+}
+
+// SetDefaultResamplerFlagsText sets the resampler flags from their string representation.
+func (s *Synth) SetDefaultResamplerFlagsText(flags string) error {
+	return s.inner.SetDefaultResamplerFlagsText(flags)
 }
 
 // SetResolution sets the timing resolution in ticks per quarter note (TPQN).
