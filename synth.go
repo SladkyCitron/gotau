@@ -35,7 +35,7 @@ type SynthConfig struct {
 
 	// DefaultResamplerFlags is the default resampler flags used when a note has none.
 	//
-	// If empty, ? is used as the default resampler flags.
+	// If empty, none are used.
 	DefaultResamplerFlags sequence.Flags
 }
 
