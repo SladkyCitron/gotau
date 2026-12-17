@@ -87,7 +87,7 @@ func main() {
 		//cmd.Stdout = os.Stdout
 		//cmd.Stderr = os.Stderr
 	}
-	synth := gotau.New(44100, vb, res, cat)
+	synth := gotau.NewSynth(44100, vb, res, cat)
 	synth.SetPhonemizer(&phonemizer.Default{})
 	if err := synth.SetDefaultResamplerFlags("g0B0H0P86"); err != nil {
 		panic(err)

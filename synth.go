@@ -15,8 +15,8 @@ type Synth struct {
 	inner *synth.Synth
 }
 
-// New creates a new [Synth] with the given sample rate, voicebank, resampler, and concatenator.
-func New(sr int, vb *voicebank.Voicebank, res resampler.Resampler, cat concat.Concatenator) *Synth {
+// NewSynth creates a new [Synth] with the given sample rate, voicebank, resampler, and concatenator.
+func NewSynth(sr int, vb *voicebank.Voicebank, res resampler.Resampler, cat concat.Concatenator) *Synth {
 	return &Synth{inner: synth.New(sr, vb, res, cat)}
 }
 
