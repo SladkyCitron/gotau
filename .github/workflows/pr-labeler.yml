@@ -1,0 +1,31 @@
+name: Pull Request labeler
+
+on:
+  pull_request:
+    types: [opened, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  copy-labels:
+    name: Copy labels from linked issues
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Copy labels from linked issues
+        uses: michalvankodev/copy-issue-labels@c4df96ee53d2cdf639ba169a26c43b04d5085cb3 # v2
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+          custom-keywords: |
+            solves
+            references
+          labels-to-include: |
+            bug
+            enhancement
+            core
+            cli
+            gui
+            tooling
