@@ -86,18 +86,6 @@ func (s *Synth) SetDefaultResamplerFlags(flags sequence.Flags) {
 	s.defaultFlagsText = flags.String()
 }
 
-// SetDefaultResamplerFlagsText sets the resampler flags from their string representation.
-func (s *Synth) SetDefaultResamplerFlagsText(flags string) error {
-	parsed, err := sequence.ParseFlags(flags)
-	if err != nil {
-		return fmt.Errorf("gotau Synth: invalid default resampler flags: %w", err)
-	}
-
-	s.defaultFlags = parsed
-	s.defaultFlagsText = flags
-	return nil
-}
-
 // SetResolution sets the timing resolution in ticks per quarter note (TPQN).
 //
 // Higher values increase timing precision but may result in more scheduling
