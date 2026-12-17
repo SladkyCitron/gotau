@@ -69,10 +69,10 @@ func NewSynth(cfg SynthConfig) *Synth {
 	}
 
 	if cfg.Phonemizer != nil {
-		s.SetPhonemizer(cfg.Phonemizer)
+		s.inner.SetPhonemizer(cfg.Phonemizer)
 	}
 	if cfg.ResamplerCache != nil {
-		s.SetResamplerCache(cfg.ResamplerCache)
+		s.inner.SetResamplerCache(cfg.ResamplerCache)
 	}
 
 	return s
@@ -88,11 +88,6 @@ func (s *Synth) Buffer(buf []float32) {
 // SetPhonemizer sets the phonemizer.
 func (s *Synth) SetPhonemizer(ph phonemizer.Phonemizer) {
 	s.inner.SetPhonemizer(ph)
-}
-
-// SetResamplerCache sets the cache for storing resampled notes.
-func (s *Synth) SetResamplerCache(c cache.Cache) {
-	s.inner.SetResamplerCache(c)
 }
 
 // SetDefaultResamplerFlags sets the resampler flags used when a note has none.
