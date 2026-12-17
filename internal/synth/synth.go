@@ -8,6 +8,7 @@ import (
 	"io"
 	"io/fs"
 	"log"
+	"maps"
 	"math"
 	"path/filepath"
 	"slices"
@@ -82,8 +83,11 @@ func (s *Synth) SetResamplerCache(c cache.Cache) {
 
 // SetDefaultResamplerFlags sets the resampler flags used when a note has none.
 func (s *Synth) SetDefaultResamplerFlags(flags sequence.Flags) {
-	s.defaultFlags = flags
-	s.defaultFlagsText = flags.String()
+	s.defaultFlags = nil
+	if flags != nil {
+		s.defaultFlags = maps.Clone(flags)
+	}
+	s.defaultFlagsText = s.defaultFlags.String()
 }
 
 // SetResolution sets the timing resolution in ticks per quarter note (TPQN).
