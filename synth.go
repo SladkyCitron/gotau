@@ -74,6 +74,9 @@ func NewSynth(cfg SynthConfig) *Synth {
 	if cfg.ResamplerCache != nil {
 		s.inner.SetResamplerCache(cfg.ResamplerCache)
 	}
+	if len(cfg.DefaultResamplerFlags) > 0 {
+		s.inner.SetDefaultResamplerFlags(cfg.DefaultResamplerFlags)
+	}
 
 	return s
 }
