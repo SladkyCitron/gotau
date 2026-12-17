@@ -8,6 +8,7 @@ import (
 	"io"
 	"io/fs"
 	"log"
+	"maps"
 	"math"
 	"path/filepath"
 	"slices"
@@ -81,14 +82,12 @@ func (s *Synth) SetResamplerCache(c cache.Cache) {
 }
 
 // SetDefaultResamplerFlags sets the resampler flags used when a note has none.
-func (s *Synth) SetDefaultResamplerFlags(flags string) error {
-	parsed, err := sequence.ParseFlags(flags)
-	if err != nil {
-		return fmt.Errorf("gotau Synth: invalid default resampler flags: %w", err)
+func (s *Synth) SetDefaultResamplerFlags(flags sequence.Flags) {
+	s.defaultFlags = nil
+	if flags != nil {
+		s.defaultFlags = maps.Clone(flags)
 	}
-	s.defaultFlags = parsed
-	s.defaultFlagsText = flags
-	return nil
+	s.defaultFlagsText = s.defaultFlags.String()
 }
 
 // SetResolution sets the timing resolution in ticks per quarter note (TPQN).
@@ -105,6 +104,10 @@ func (s *Synth) SetTempo(tempo float64) {
 	s.sched.setTempoChanges(nil...)
 }
 
+// SetTempoChanges sets the tempo changes for the synthesizer.
+//
+// Tempo changes are applied at the specified tick positions and affect the
+// timing of subsequent notes.
 func (s *Synth) SetTempoChanges(changes ...sequence.TempoChange) {
 	s.sched.setTempoChanges(changes...)
 }

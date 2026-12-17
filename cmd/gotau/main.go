@@ -18,6 +18,7 @@ import (
 	external_cat "github.com/SladkyCitron/gotau/concat/external"
 	"github.com/SladkyCitron/gotau/phonemizer"
 	"github.com/SladkyCitron/gotau/resampler/external"
+	"github.com/SladkyCitron/gotau/sequence"
 	"github.com/SladkyCitron/gotau/sequence/ust"
 	"github.com/SladkyCitron/gotau/voicebank"
 	"golang.org/x/text/encoding/japanese"
@@ -87,13 +88,16 @@ func main() {
 		//cmd.Stdout = os.Stdout
 		//cmd.Stderr = os.Stderr
 	}
-	synth := gotau.New(44100, vb, res, cat)
-	synth.SetPhonemizer(&phonemizer.Default{})
-	if err := synth.SetDefaultResamplerFlags("g0B0H0P86"); err != nil {
-		panic(err)
-	}
 	cacheDir, _ := diskcache.Dir(gotau.ResamplerDiskCacheDir)
-	synth.SetResamplerCache(diskcache.New(cacheDir, gotau.ResamplerDiskCacheExt))
+	synth := gotau.NewSynth(gotau.SynthConfig{
+		SampleRate:            44100,
+		Voicebank:             vb,
+		Resampler:             res,
+		Concatenator:          cat,
+		Phonemizer:            &phonemizer.Default{},
+		ResamplerCache:        diskcache.New(cacheDir, gotau.ResamplerDiskCacheExt),
+		DefaultResamplerFlags: sequence.MustParseFlags("g0B0H0P86"),
+	})
 	synth.EnqueueSequence(seq)
 
 	outFile, err := os.Create(os.Args[3])
