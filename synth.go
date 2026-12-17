@@ -10,14 +10,67 @@ import (
 	"github.com/SladkyCitron/gotau/voicebank"
 )
 
+type SynthConfig struct {
+	// SampleRate is the sample rate in Hz.
+	SampleRate int
+
+	// Voicebank is the voicebank used for synthesis.
+	Voicebank *voicebank.Voicebank
+
+	// Resampler is the resampler used for resampling notes.
+	Resampler resampler.Resampler
+
+	// Concatenator is the concatenator used for concatenating rendered notes.
+	Concatenator concat.Concatenator
+
+	// Phonemizer is the phonemizer used for phonemizing lyrics.
+	//
+	// If nil, no phonemization is performed.
+	Phonemizer phonemizer.Phonemizer
+
+	// ResamplerCache is the cache used for caching resampled notes.
+	//
+	// If nil, no caching is performed.
+	ResamplerCache cache.Cache
+}
+
 // Synth renders notes into audio samples.
 type Synth struct {
 	inner *synth.Synth
 }
 
-// NewSynth creates a new [Synth] with the given sample rate, voicebank, resampler, and concatenator.
-func NewSynth(sr int, vb *voicebank.Voicebank, res resampler.Resampler, cat concat.Concatenator) *Synth {
-	return &Synth{inner: synth.New(sr, vb, res, cat)}
+// NewSynth creates a new [Synth] with the given configuration.
+func NewSynth(cfg SynthConfig) *Synth {
+	if cfg.SampleRate <= 0 {
+		panic("sample rate must be positive")
+	}
+	if cfg.Voicebank == nil {
+		panic("voicebank must not be nil")
+	}
+	if cfg.Resampler == nil {
+		panic("resampler must not be nil")
+	}
+	if cfg.Concatenator == nil {
+		panic("concatenator must not be nil")
+	}
+
+	s := &Synth{
+		inner: synth.New(
+			cfg.SampleRate,
+			cfg.Voicebank,
+			cfg.Resampler,
+			cfg.Concatenator,
+		),
+	}
+
+	if cfg.Phonemizer != nil {
+		s.SetPhonemizer(cfg.Phonemizer)
+	}
+	if cfg.ResamplerCache != nil {
+		s.SetResamplerCache(cfg.ResamplerCache)
+	}
+
+	return s
 }
 
 // Buffer controls memory allocation by the Synth.

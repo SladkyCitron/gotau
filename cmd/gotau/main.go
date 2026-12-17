@@ -87,13 +87,18 @@ func main() {
 		//cmd.Stdout = os.Stdout
 		//cmd.Stderr = os.Stderr
 	}
-	synth := gotau.NewSynth(44100, vb, res, cat)
-	synth.SetPhonemizer(&phonemizer.Default{})
+	cacheDir, _ := diskcache.Dir(gotau.ResamplerDiskCacheDir)
+	synth := gotau.NewSynth(gotau.SynthConfig{
+		SampleRate:     44100,
+		Voicebank:      vb,
+		Resampler:      res,
+		Concatenator:   cat,
+		Phonemizer:     &phonemizer.Default{},
+		ResamplerCache: diskcache.New(cacheDir, gotau.ResamplerDiskCacheExt),
+	})
 	if err := synth.SetDefaultResamplerFlags("g0B0H0P86"); err != nil {
 		panic(err)
 	}
-	cacheDir, _ := diskcache.Dir(gotau.ResamplerDiskCacheDir)
-	synth.SetResamplerCache(diskcache.New(cacheDir, gotau.ResamplerDiskCacheExt))
 	synth.EnqueueSequence(seq)
 
 	outFile, err := os.Create(os.Args[3])
