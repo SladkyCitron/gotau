@@ -88,11 +88,6 @@ func (s *Synth) Buffer(buf []float32) {
 	s.inner.Buffer(buf)
 }
 
-// SetPhonemizer sets the phonemizer.
-func (s *Synth) SetPhonemizer(ph phonemizer.Phonemizer) {
-	s.inner.SetPhonemizer(ph)
-}
-
 // SetDefaultResamplerFlags sets the resampler flags used when a note has none.
 func (s *Synth) SetDefaultResamplerFlags(flags sequence.Flags) {
 	s.inner.SetDefaultResamplerFlags(flags)
