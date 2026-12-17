@@ -88,16 +88,6 @@ func (s *Synth) Buffer(buf []float32) {
 	s.inner.Buffer(buf)
 }
 
-// SetDefaultResamplerFlags sets the resampler flags used when a note has none.
-func (s *Synth) SetDefaultResamplerFlags(flags sequence.Flags) {
-	s.inner.SetDefaultResamplerFlags(flags)
-}
-
-// SetDefaultResamplerFlagsText sets the resampler flags from their string representation.
-func (s *Synth) SetDefaultResamplerFlagsText(flags string) error {
-	return s.inner.SetDefaultResamplerFlagsText(flags)
-}
-
 // SetResolution sets the timing resolution in ticks per quarter note (TPQN).
 func (s *Synth) SetResolution(resolution int) {
 	s.inner.SetResolution(resolution)
