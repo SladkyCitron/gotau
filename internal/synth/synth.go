@@ -105,6 +105,10 @@ func (s *Synth) SetTempo(tempo float64) {
 	s.sched.setTempoChanges(nil...)
 }
 
+// SetTempoChanges sets the tempo changes for the synthesizer.
+//
+// Tempo changes are applied at the specified tick positions and affect the
+// timing of subsequent notes.
 func (s *Synth) SetTempoChanges(changes ...sequence.TempoChange) {
 	s.sched.setTempoChanges(changes...)
 }
