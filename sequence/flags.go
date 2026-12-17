@@ -100,6 +100,15 @@ func (f Flags) MarshalBinary() ([]byte, error) {
 	return f.AppendBinary(make([]byte, 0, 64))
 }
 
+// MustParseFlags is like [ParseFlags] but panics on error.
+func MustParseFlags(s string) Flags {
+	flags, err := ParseFlags(s)
+	if err != nil {
+		panic(err)
+	}
+	return flags
+}
+
 // https://github.com/stakira/OpenUtau/blob/master/OpenUtau.Core/Classic/Flags/UstFlagParser.cs
 
 // ParseFlags parses a UTAU resampler flag string into a [Flags] map.
